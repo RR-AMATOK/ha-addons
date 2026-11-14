@@ -2827,6 +2827,7 @@
 <div id="wi_banner" class="wi-banner" hidden>
   <span class="wi-banner-icon" aria-hidden="true">&#9670;</span>
   <span class="wi-banner-label">What-If: <b id="wi_banner_name"></b></span>
+  <span id="wi_banner_year" class="mini wi-banner-year" hidden></span>
   <span id="wi_banner_deltas" class="mini wi-banner-deltas" aria-live="polite"></span>
   <span class="wi-banner-actions">
     <button type="button" id="wi_details_btn" aria-expanded="false" aria-controls="wi_details_drawer" title="Scenario details — rename, activation month, catch-up pace">Details</button>
@@ -2854,6 +2855,7 @@
     <input type="month" id="wi_details_month_input">
     <span class="mini muted">Defaults to next month — the plan baseline is written from here onward when you Activate.</span>
   </div>
+  <div class="mini muted" id="wi_details_year_note" style="margin:-4px 0 8px"></div>
   <div class="subhead" style="margin:10px 0 6px">Catch-up pace (rest of year, from the activation month)</div>
   <div id="wi_details_catchup" class="mini"></div>
 </div>
@@ -3562,7 +3564,8 @@
         <div class="row"><label class="mini">HSA already in <span class="hint">(your payroll $, not employer)</span></label><span class="input-pair"><input id="mo_ytd_hsa" type="text" inputmode="decimal" data-fmt="usd" value="0" style="width:88px"><span class="unit">$</span></span></div>
         <div class="row"><label class="mini">Roth IRA already in</label><span class="input-pair"><input id="mo_ytd_ira" type="text" inputmode="decimal" data-fmt="usd" value="0" style="width:88px"><span class="unit">$</span></span></div>
         <div class="row"><label class="mini">After-tax 401k already in</label><span class="input-pair"><input id="mo_ytd_mega" type="text" inputmode="decimal" data-fmt="usd" value="0" style="width:88px"><span class="unit">$</span></span></div>
-        <div class="mini muted" style="margin-top:4px">Employer match comes from the <b>Employer 401(k) match</b> field above — free money toward the $72k §415(c) cap, not your $24,500 elective limit.</div>
+        <div class="mini muted" id="mo_future_note" style="margin-top:4px" hidden></div>
+        <div class="mini muted" style="margin-top:4px">Employer match comes from the <b>Employer 401(k) match</b> field above — free money toward the <span id="mo_415c_cap">$72,000</span> §415(c) cap, not your <span id="mo_401k_cap">$24,500</span> elective limit.</div>
       </div></details>
 
       <button class="calc-btn" id="mo_go" type="button" style="margin-top:10px">Calculate plan</button>
@@ -5652,6 +5655,172 @@ function applyTaxYearLabels() {
   } catch (e) {}
 }
 
+// ---- Live tax year vs a What-If's tax year (2027 figures, 2026-11-12) ----
+// The real plan computes in the LIVE year: the server's liveTaxYear, the newest data file whose
+// year has started. A What-If computes in the year of its "Activate from" month, so a January-2027
+// scenario sees the 2027 limits, brackets and wage base while the real plan stays on 2026.
+// TAX_YEAR is always the year currently on screen; LIVE_TAX_YEAR is the real plan's.
+let   LIVE_TAX_YEAR = TAX_YEAR;
+let   AVAILABLE_TAX_YEARS = [];        // from /api/defaults; empty = the server cannot switch years
+let   SHIPPED_TABLES_BY_YEAR = null;   // {year: {single:{...}, mfj:{...}}}, wire units, per year
+let   SHIPPED_TAX_LIVE = null;         // SHIPPED_TAX as captured at boot, for the live year
+const DEFAULTS_BY_YEAR = {};           // year -> its /api/defaults response
+
+// Every year-dependent global in ONE place. Boot calls it, and a What-If that changes year calls
+// it, so the two can never set different subsets of the same figures.
+function applyYearDefaults(d) {
+  if (!d) return;
+  if (typeof d.k401Limit       === 'number') LIMIT_401K         = d.k401Limit;
+  if (typeof d.iraLimit        === 'number') LIMIT_ROTH_IRA     = d.iraLimit;
+  if (typeof d.hsaLimitSelf    === 'number') LIMIT_HSA_SELF     = d.hsaLimitSelf;
+  if (typeof d.hsaLimitFamily  === 'number') LIMIT_HSA_FAMILY   = d.hsaLimitFamily;
+  if (typeof d.sec415cLimit    === 'number') LIMIT_415C         = d.sec415cLimit;
+  if (typeof d.taxYear         === 'number') { TAX_YEAR = d.taxYear; applyTaxYearLabels(); }
+  TAX_DATA_VERIFIED = (typeof d.taxDataVerified === 'string') ? d.taxDataVerified : null;
+  if (typeof d.rothIraPhaseIn  === 'number') ROTH_IRA_PHASE_IN  = d.rothIraPhaseIn;
+  if (typeof d.rothIraPhaseOut === 'number') ROTH_IRA_PHASE_OUT = d.rothIraPhaseOut;
+  if (d.filingStatusDefaults) {
+    FILING_DEFAULTS = d.filingStatusDefaults;
+    const sd = FILING_DEFAULTS.single;
+    if (sd) { NIIT_THRESHOLD = sd.niitThreshold; LTCG_0PCT_UPPER = sd.ltcg0pctUpper; LTCG_15PCT_UPPER = sd.ltcg15pctUpper; }
+  }
+  if (Array.isArray(d.availableTaxYears) && d.availableTaxYears.length) AVAILABLE_TAX_YEARS = d.availableTaxYears.map(Number);
+  if (d.shippedTablesByYear && typeof d.shippedTablesByYear === 'object') SHIPPED_TABLES_BY_YEAR = d.shippedTablesByYear;
+  if (typeof d.taxYear === 'number') DEFAULTS_BY_YEAR[d.taxYear] = d;
+}
+
+// The tax year for a 'YYYY-MM' start month: that year if the app has its figures, else the newest
+// year before it (a 2028 start uses 2027 until 2028 is published), else the oldest year it has.
+function taxYearForMonth(month) {
+  const y = parseInt(String(month || '').slice(0, 4), 10);
+  const yrs = AVAILABLE_TAX_YEARS.slice().sort((a, b) => a - b);
+  if (!Number.isFinite(y) || !yrs.length) return null;
+  const le = yrs.filter(v => v <= y);
+  return le.length ? le[le.length - 1] : yrs[0];
+}
+
+async function fetchDefaultsForYear(year) {
+  if (DEFAULTS_BY_YEAR[year]) return DEFAULTS_BY_YEAR[year];
+  try {
+    const r = await fetch('/api/defaults?year=' + encodeURIComponent(year));
+    if (!r.ok) return null;
+    const d = await r.json();
+    if (d && typeof d.taxYear === 'number') DEFAULTS_BY_YEAR[d.taxYear] = d;
+    return d;
+  } catch (e) { return null; }
+}
+
+// ---- Saved tax tables across years ----
+// itc.v3 stores the tax tables (fedStd, ssBase, the rates, the brackets) as the user last saw them.
+// A value that still equals SOME year's shipped figure was never edited, so it may move to another
+// year: on 1 Jan the real plan picks up the new IRS figures instead of keeping last year's and
+// reporting the difference as "values edited", and a What-If's tables follow its start month.
+// Value by value, with the bracket table as one value: editing the standard deduction keeps YOUR
+// standard deduction and still moves the brackets and the wage base. An edited value matches no
+// shipped year and is never touched.
+function taxScalarOfState(state, id) {
+  const raw = state && state.values ? state.values[id] : null;
+  if (raw == null || raw === '') return null;
+  const n = rn(raw);
+  return TAX_SCALAR_IS_PCT[id] ? n / 100 : n;   // stored as the inputs show them: percent, dollars
+}
+function taxBracketsEqual(a, b) {
+  a = a || []; b = b || [];
+  if (!b.length || a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    const x = a[i] || {}, y = b[i] || {};
+    if ((x.upper == null) !== (y.upper == null)) return false;
+    if (x.upper != null && Math.abs(x.upper - y.upper) > 0.005) return false;
+    if (Math.abs((x.rate || 0) - (y.rate || 0)) > 1e-9) return false;
+  }
+  return true;
+}
+// The shipped tables a saved state's values may have come from, as [year, filingStatus, table],
+// the state's own filing status first. ONLY the year the state was saved in (collectState stamps
+// it): matching every year would read a 2027 figure typed into a 2026 plan as "unedited 2027" and
+// silently move it back (code review, 2026-11-13). A save from before the stamp existed may only
+// move FORWARD, so it matches years earlier than the target.
+function shippedTablesList(state, toYear) {
+  const out = [];
+  if (!SHIPPED_TABLES_BY_YEAR) return out;
+  const stamped = state && typeof state.taxYear === 'number' ? state.taxYear : null;
+  const fromOk = y => (stamped != null ? y === stamped : y < toYear);
+  const order = state && state.filingStatus === 'mfj' ? ['mfj', 'single'] : ['single', 'mfj'];
+  order.forEach(fs => Object.keys(SHIPPED_TABLES_BY_YEAR).forEach(y => {
+    const t = SHIPPED_TABLES_BY_YEAR[y] && SHIPPED_TABLES_BY_YEAR[y][fs];
+    if (t && fromOk(+y)) out.push([+y, fs, t]);
+  }));
+  return out;
+}
+// A COPY of `state` with every still-shipped value moved to `year`, or `state` itself when nothing
+// moves (so callers can tell by identity, and an unchanged plan is never rewritten).
+function taxStateToYear(state, year) {
+  if (!SHIPPED_TABLES_BY_YEAR || !SHIPPED_TABLES_BY_YEAR[year] || !state || !state.values) return state;
+  const list = shippedTablesList(state, year);
+  let out = null;
+  const copy = () => { if (!out) { out = JSON.parse(JSON.stringify(state)); out.taxYear = year; } return out; };
+  TAX_TABLE_SCALARS.forEach(id => {
+    const mine = taxScalarOfState(state, id);
+    if (mine == null) return;
+    const tol = TAX_SCALAR_IS_PCT[id] ? 1e-7 : 0.005;
+    const hit = list.find(([, , t]) => typeof t[id] === 'number' && Math.abs(t[id] - mine) <= tol);
+    if (!hit) return;                                   // the user's own value
+    const target = SHIPPED_TABLES_BY_YEAR[year][hit[1]];
+    const v = target && target[id];
+    if (typeof v !== 'number' || Math.abs(v - mine) <= tol) return;
+    copy().values[id] = TAX_SCALAR_IS_PCT[id] ? String(+(v * 100).toFixed(4)) : fmtUSDval(v);
+  });
+  if (Array.isArray(state.fedBrackets) && state.fedBrackets.length) {
+    const hit = list.find(([, , t]) => taxBracketsEqual(state.fedBrackets, t.fedBrackets));
+    const target = hit && SHIPPED_TABLES_BY_YEAR[year][hit[1]];
+    if (target && Array.isArray(target.fedBrackets) && target.fedBrackets.length
+        && !taxBracketsEqual(state.fedBrackets, target.fedBrackets)) {
+      copy().fedBrackets = target.fedBrackets.map(b => ({ upper: b.upper == null ? null : +b.upper, rate: +b.rate }));
+    }
+  }
+  return out || state;
+}
+function applyTaxTablesToDom(state) {
+  TAX_TABLE_SCALARS.forEach(id => { const el = $(id); if (el && state.values[id] != null) el.value = state.values[id]; });
+  if (Array.isArray(state.fedBrackets) && state.fedBrackets.length) renderBrackets('fedBrackets', state.fedBrackets, 'fed');
+}
+// SHIPPED_TAX (the "N values edited since" baseline) for a year, in captureShippedTax()'s shape.
+function shippedTaxForYear(year) {
+  const t = SHIPPED_TABLES_BY_YEAR && SHIPPED_TABLES_BY_YEAR[year] && SHIPPED_TABLES_BY_YEAR[year].single;
+  if (!t) return null;
+  const scalars = {};
+  TAX_TABLE_SCALARS.forEach(id => { if (typeof t[id] === 'number') scalars[id] = TAX_SCALAR_IS_PCT[id] ? +(t[id] * 100).toFixed(4) : t[id]; });
+  return { scalars: scalars, fedBrackets: (t.fedBrackets || []).map(b => ({ upper: b.upper == null ? null : +b.upper, rate: +b.rate })) };
+}
+
+// Move every year-dependent figure on screen to the year `d` describes: limits and labels, the
+// filing-status thresholds, the "values edited" baseline, and the tax tables when they are still a
+// year's shipped figures. Announces through the boot event so every module that paints a limit
+// (Max-out planner, Job change, the provenance line) repaints. The caller recomputes.
+function switchTaxYear(d) {
+  if (!d || typeof d.taxYear !== 'number') return false;
+  let st = null;
+  try { st = collectState(); } catch (e) {}   // BEFORE the switch: it must carry the year it was shown in
+  applyYearDefaults(d);
+  try { setFilingStatus(FILING_STATUS, false); } catch (e) {}   // the status thresholds of the NEW year
+  try {
+    const moved = st && taxStateToYear(st, d.taxYear);
+    if (moved && moved !== st) applyTaxTablesToDom(moved);
+  } catch (e) {}
+  SHIPPED_TAX = (d.taxYear === LIVE_TAX_YEAR && SHIPPED_TAX_LIVE) ? SHIPPED_TAX_LIVE : (shippedTaxForYear(d.taxYear) || SHIPPED_TAX);
+  try { if (window.__jobChange) window.__jobChange.render(); } catch (e) {}
+  try { paintTaxTablesScent(); } catch (e) {}
+  try { document.dispatchEvent(new CustomEvent('itc:defaults-hydrated', { detail: { ok: __defaultsHydrated, year: d.taxYear } })); } catch (e) {}
+  return true;
+}
+// Back to the real plan's year. Every What-If exit calls this BEFORE repopulating from storage,
+// because restoreState() moves shipped tables to TAX_YEAR, which must be the live year by then.
+function restoreLiveTaxYear() {
+  if (TAX_YEAR === LIVE_TAX_YEAR) return;
+  const d = DEFAULTS_BY_YEAR[LIVE_TAX_YEAR];
+  if (d) switchTaxYear(d);
+}
+
 // Roth IRA MAGI phase-out (filing-status dependent; updated by setFilingStatus()).
 let   ROTH_IRA_PHASE_IN = 153_000;
 let   ROTH_IRA_PHASE_OUT = 168_000;
@@ -6726,6 +6895,9 @@ function buildPayload() {
     ltcg15pctUpper: LTCG_15PCT_UPPER,
     rothIraPhaseIn: ROTH_IRA_PHASE_IN,
     rothIraPhaseOut: ROTH_IRA_PHASE_OUT,
+    // The year on screen: the server takes the limits this payload does not carry (the Roth IRA
+    // and §415(c) caps, the HSA limits) from that year's data, so a 2027 What-If is 2027 throughout.
+    taxYear: TAX_YEAR,
     fedStd: rn($('fedStd').value),
     ssBase: rn($('ssBase').value),
     ssRate: (+$('ssRate').value || 0) / 100,
@@ -7420,6 +7592,9 @@ function collectState() {
   for (const id of ids) values[id] = $(id).value;
   return {
     version: 3,
+    // The tax year these tables were shown in. taxStateToYear() moves values ONLY from this year's
+    // shipped figures, so a later year's figure typed in by hand is never mistaken for one to move.
+    taxYear: TAX_YEAR,
     fieldCadence: { ...fieldCadence },
     state: (document.querySelector('#stateChips .chip.active') || { dataset: { state: 'TX' } }).dataset.state,
     filingStatus: FILING_STATUS,
@@ -7454,6 +7629,10 @@ function restoreTabs(o) {
 function saveTabs() { try { persist(TABS_KEY, JSON.stringify(collectTabs())); } catch (e) {} }
 function restoreState(s) {
   if (!s) return;
+  // Tables that are still a year's SHIPPED figures move to the year in effect (taxStateToYear):
+  // on 1 Jan the real plan takes the new IRS tables instead of keeping last year's under a
+  // "values edited" note. Edited tables never match a shipped year and are restored as saved.
+  try { s = taxStateToYear(s, TAX_YEAR); } catch (e) {}
   if (typeof s.backdoorRoth === 'boolean' && $('backdoorRoth')) $('backdoorRoth').checked = s.backdoorRoth;
   if (s.values) {
     // Backward compat: v2 stored a single 'salary' (annual).
@@ -9410,27 +9589,16 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (resp.ok) {
       const d = await resp.json();
       renderBrackets('fedBrackets', d.fedBrackets, 'fed');
-      if (typeof d.k401Limit       === 'number') LIMIT_401K         = d.k401Limit;
+      // Every year-dependent global, through the one function a What-If year switch also uses.
+      applyYearDefaults(d);
+      LIVE_TAX_YEAR = (typeof d.liveTaxYear === 'number') ? d.liveTaxYear : TAX_YEAR;
       // …and repaint anything already computed against the fallback. jcInit runs on
       // DOMContentLoaded, this hydration awaits first, so the Job-change screen's first paint
       // quoted 24,500 while the server served the real figure — BUG-0028's own failure mode
       // surviving inside the commit that fixed the `const`.
       try { if (window.__jobChange) window.__jobChange.render(); } catch (e) {}
-      if (typeof d.iraLimit        === 'number') LIMIT_ROTH_IRA     = d.iraLimit;
-      if (typeof d.hsaLimitSelf    === 'number') LIMIT_HSA_SELF     = d.hsaLimitSelf;
-      if (typeof d.hsaLimitFamily  === 'number') LIMIT_HSA_FAMILY   = d.hsaLimitFamily;
-      if (typeof d.sec415cLimit    === 'number') LIMIT_415C         = d.sec415cLimit;
       hydrateTaxScalars(d);   // must precede captureShippedTax() below — see its own comment
       __defaultsHydrated = true;
-      if (typeof d.taxYear         === 'number') { TAX_YEAR = d.taxYear; applyTaxYearLabels(); }
-      if (typeof d.taxDataVerified === 'string') TAX_DATA_VERIFIED  = d.taxDataVerified;
-      if (typeof d.rothIraPhaseIn  === 'number') ROTH_IRA_PHASE_IN  = d.rothIraPhaseIn;
-      if (typeof d.rothIraPhaseOut === 'number') ROTH_IRA_PHASE_OUT = d.rothIraPhaseOut;
-      if (d.filingStatusDefaults) {
-        FILING_DEFAULTS = d.filingStatusDefaults;
-        const sd = FILING_DEFAULTS.single;
-        if (sd) { NIIT_THRESHOLD = sd.niitThreshold; LTCG_0PCT_UPPER = sd.ltcg0pctUpper; LTCG_15PCT_UPPER = sd.ltcg15pctUpper; }
-      }
     } else throw new Error('no backend');
   } catch (e) {
     renderBrackets('fedBrackets', FALLBACK_FED, 'fed');
@@ -9451,6 +9619,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   // HTML-defaulted scalars -- after the block above, before restoreState() below can overwrite
   // them with anything the user edited. Moving this line either way breaks the comparison.
   captureShippedTax();
+  SHIPPED_TAX_LIVE = SHIPPED_TAX;   // what a What-If returns to when it leaves another tax year
 
   // Restore local UI state if present. Boot always resolves live (What-If Mode never
   // auto-enters — DEC-018 M2); load()/persist() are no-ops-to-real-storage-only at this
@@ -12428,17 +12597,27 @@ document.addEventListener('DOMContentLoaded', async () => {
   // ---- Max-out planner (Tax tab): Trad/Roth split + catch-up + budget impact ----
   function moEmpMatch() { const e = $('emp_match'); return e ? rn(e.value) : 0; }
   function moRothPct() { return Math.min(100, Math.max(0, rn($('mo_roth_pct') ? $('mo_roth_pct').value : 0))) / 100; }
+  // A What-If in a tax year that has not started yet (a 2027 scenario in November 2026): nothing
+  // has been contributed toward that year, and its paychecks run from the scenario's start month,
+  // not from today. Mixing 2027 limits with 2026 YTD and 2026's remaining paychecks sized the
+  // per-paycheck amounts wrong, and Activate would carry them into the real plan (code review).
+  function moFutureYear() { return TAX_YEAR > new Date().getFullYear(); }
   function moPeriodsLeft() {
     const v = rn($('mo_periods') ? $('mo_periods').value : '');
     if (v > 0) return Math.round(v);
     const pf = payFreq(), now = new Date(), y = now.getFullYear();
+    if (moFutureYear()) {
+      const am = (WhatIf.active && WhatIf.session && WhatIf.session.meta && WhatIf.session.meta.activationMonth) || '';
+      const m = (parseInt(am.slice(0, 4), 10) === TAX_YEAR) ? parseInt(am.slice(5, 7), 10) : 1;
+      return Math.max(1, Math.round(pf * (12 - m + 1) / 12));
+    }
     const doy = Math.floor((now - new Date(y, 0, 0)) / 864e5);          // day of year (1-based)
     const yearLen = ((y % 4 === 0 && y % 100 !== 0) || y % 400 === 0) ? 366 : 365;
     return Math.max(1, pf - Math.ceil(pf * doy / yearLen));             // paychecks still ahead (excludes ones already paid this month)
   }
   function moTargets() {
     const t = {}, lines = [];
-    const ytd = id => { const e = $(id); return e ? rn(e.value) : 0; };
+    const ytd = id => { if (moFutureYear()) return 0; const e = $(id); return e ? rn(e.value) : 0; };
     const acct = (field, label, amount, ytdAmt) => {
       if (amount <= 0) return;
       t[field] = amount;
@@ -12463,6 +12642,17 @@ document.addEventListener('DOMContentLoaded', async () => {
     if ($('mo_hsa_lim')) $('mo_hsa_lim').textContent = '— ' + f(currentHsaLimit()) + '/yr (' + hsaCoverage + ')';
     if ($('mo_ira_lim')) $('mo_ira_lim').textContent = '— ' + f(LIMIT_ROTH_IRA) + '/yr';
     if ($('mo_mega_lim')) $('mo_mega_lim').textContent = '— up to ' + f(Math.max(0, LIMIT_415C - LIMIT_401K - moEmpMatch())) + '/yr (§415c)';
+    // These two were typed into the markup as 2026 figures ("$72k", "$24,500"); they follow the year now.
+    if ($('mo_415c_cap')) $('mo_415c_cap').textContent = f(LIMIT_415C);
+    if ($('mo_401k_cap')) $('mo_401k_cap').textContent = f(LIMIT_401K);
+    const fn = $('mo_future_note');
+    if (fn) {
+      const future = moFutureYear();
+      fn.hidden = !future;
+      fn.textContent = future
+        ? 'This what-if is in ' + TAX_YEAR + ', which has not started: nothing counts as already in, and pay periods run from the scenario\u2019s start month.'
+        : '';
+    }
   }
   async function calcMaxout() {
     const out = $('mo_out');
@@ -12499,7 +12689,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
     if ($('mo_401k').checked) {
       const m = moEmpMatch();
-      h += '<div class="note-box" style="margin-top:8px">Into your 401(k): <b>your ' + fmt$(LIMIT_401K) + '</b>' + (m > 0 ? ' + <b>employer match ' + fmt$(m) + '</b> = <b>' + fmt$(LIMIT_401K + m) + '</b> total' : '') + '. The match is free and counts toward the $72k §415(c) cap, not your $24,500 elective limit.</div>';
+      h += '<div class="note-box" style="margin-top:8px">Into your 401(k): <b>your ' + fmt$(LIMIT_401K) + '</b>' + (m > 0 ? ' + <b>employer match ' + fmt$(m) + '</b> = <b>' + fmt$(LIMIT_401K + m) + '</b> total' : '') + '. The match is free and counts toward the ' + fmt$(LIMIT_415C) + ' §415(c) cap, not your ' + fmt$(LIMIT_401K) + ' elective limit.</div>';
     }
     // Budget tiles = LEVEL steady state: exactly what "Apply" installs (full annual contributions) and
     // what the Budget tab base uses (take-home ÷ pay frequency). So the planner, the Tax-tab cash flow,
@@ -17039,6 +17229,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.body.classList.add('wi-peek');
     const lbl = $('wi_banner_deltas'); if (lbl) lbl.textContent = '· YOUR REAL NUMBERS — release to return';
     WhatIf.active = false;
+    restoreLiveTaxYear();   // "your real numbers" means the real plan's tax year too
     try { wiRepopulateDom(); } finally { WhatIf.active = true; }
     try { await recompute(); } catch (e) {}
   }
@@ -17053,6 +17244,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       wiPeeking = false;
       wiUpdateBannerDeltas();
     }
+    await wiSyncTaxYear();   // back to the sandbox's year after the peek showed the live one
   }
 
   function wiShowActiveBanner() {
@@ -17096,6 +17288,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const monthInp = $('wi_details_month_input');
     if (monthInp) monthInp.value = (WhatIf.session.meta && WhatIf.session.meta.activationMonth) || scDefaultMonth();
     wiDetailsRefreshCatchup();
+    wiPaintTaxYear();
   }
   function wiDetailsClose() {
     const el = $('wi_details_drawer'), btn = $('wi_details_btn');
@@ -17139,6 +17332,43 @@ document.addEventListener('DOMContentLoaded', async () => {
     WhatIf.session.meta.activationMonth = v;
     try { localStorage.setItem(WI_SESSION_KEY, JSON.stringify(WhatIf.session)); } catch (e) {}
     wiDetailsRefreshCatchup();
+    wiSyncTaxYear();
+  }
+
+  // ---- The tax year follows the start month (2026-11-12; owner: "when using the what if
+  // scenarios I want to be able to use the 2027 numbers", and chose "follow the start month") ----
+  // A what-if computes in the tax year of its "Activate from" month, so a January-2027 start sees
+  // the 2027 limits, brackets and wage base while the real plan stays on the live year. Every
+  // exit calls restoreLiveTaxYear() first, so the sandbox's year never outlives the sandbox.
+  async function wiSyncTaxYear() {
+    if (!WhatIf.active || !WhatIf.session || wiPeeking) return;
+    const month = (WhatIf.session.meta && WhatIf.session.meta.activationMonth) || scDefaultMonth();
+    const want = taxYearForMonth(month);
+    if (want != null && want !== TAX_YEAR) {
+      const d = await fetchDefaultsForYear(want);
+      // Re-check after the fetch: the mode may have ended, a peek begun, or the month moved again.
+      const nowMonth = (WhatIf.session && WhatIf.session.meta && WhatIf.session.meta.activationMonth) || month;
+      if (d && WhatIf.active && WhatIf.session && !wiPeeking && taxYearForMonth(nowMonth) === want) {
+        switchTaxYear(d);
+        try { await recompute(); } catch (e) {}
+      }
+    }
+    wiPaintTaxYear();
+  }
+  function wiPaintTaxYear() {
+    const other = WhatIf.active && TAX_YEAR !== LIVE_TAX_YEAR;
+    const chip = $('wi_banner_year');
+    if (chip) { chip.hidden = !other; chip.textContent = other ? '· ' + TAX_YEAR + ' IRS figures' : ''; }
+    const note = $('wi_details_year_note');
+    if (!note) return;
+    if (!WhatIf.active || !__defaultsHydrated) { note.textContent = ''; return; }
+    const month = (WhatIf.session && WhatIf.session.meta && WhatIf.session.meta.activationMonth) || scDefaultMonth();
+    const asked = parseInt(String(month).slice(0, 4), 10);
+    let txt = 'Uses ' + TAX_YEAR + ' IRS figures: 401(k) ' + fmt$(LIMIT_401K) + ', IRA ' + fmt$(LIMIT_ROTH_IRA)
+      + ', HSA ' + fmt$(LIMIT_HSA_SELF) + ' self / ' + fmt$(LIMIT_HSA_FAMILY) + ' family.';
+    if (Number.isFinite(asked) && asked > TAX_YEAR) txt += ' ' + asked + ' figures are not published yet.';
+    else if (Number.isFinite(asked) && asked < TAX_YEAR) txt += ' The app has no ' + asked + ' figures.';
+    note.textContent = txt;
   }
 
   // Per-account catch-up rows, built from the SAME five payroll-deferred fields SC_PAYLOAD_KEYS/
@@ -17217,6 +17447,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     WhatIf.suppress = true;
     WhatIf.active = false;
     wiStopHeartbeat();
+    restoreLiveTaxYear();   // before the repopulate: restoreState() moves tables to TAX_YEAR
     wiRepopulateDom();
     wiRestoreSessionOnlyFields();   // TODO-245: WhatIf.session still holds the pre-enter snapshot here
     WhatIf.session = null; WhatIf.frozen = null;
@@ -17275,6 +17506,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     // Share… link on screen until an unrelated edit happened to redraw the table.
     try { bgbRender(); glRender(); sfRender(); } catch (e) {}   // TODO-243 Phase 2: lock real rows / show the (empty) draft group immediately
     showToast('What-If Mode on — edit anything, nothing real changes until you Activate');
+    wiSyncTaxYear();   // a start month in another year (next month is January) brings that year's figures
   }
 
   // ---- RESUME: reopen a session left in the namespace (reload/second-tab-safe) ----
@@ -17293,6 +17525,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     wiShowActiveBanner();
     wiStartHeartbeat();
     wiHideResumeBanner();
+    await wiSyncTaxYear();
     showToast('Resumed what-if “' + ((WhatIf.session.meta && WhatIf.session.meta.name) || 'Untitled') + '”');   // showToast uses textContent — esc() would double-escape
   }
 
@@ -17305,6 +17538,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     try { localStorage.removeItem(WI_SESSION_KEY); } catch (e) {}
     wiReleaseLock();
     wiStopHeartbeat();
+    restoreLiveTaxYear();   // before the repopulate: restoreState() moves tables to TAX_YEAR
     wiRepopulateDom();
     wiRestoreSessionOnlyFields();   // TODO-245: WhatIf.session still holds the pre-enter snapshot here
     WhatIf.session = null; WhatIf.frozen = null;
@@ -17342,6 +17576,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     WhatIf.active = false;
     wiReleaseLock();
     wiStopHeartbeat();
+    restoreLiveTaxYear();   // before the repopulate: restoreState() moves tables to TAX_YEAR
     wiRepopulateDom();
     wiRestoreSessionOnlyFields();   // TODO-245: WhatIf.session still holds the pre-enter snapshot here
     WhatIf.session = null; WhatIf.frozen = null;
@@ -17596,8 +17831,15 @@ document.addEventListener('DOMContentLoaded', async () => {
       // Copy twin -> live: the DOM already reflects exactly this data (it was edited in place),
       // so this just makes the real keys match what the user has been looking at.
       WI_SCOPED_KEYS.forEach(k => {
-        const v = WhatIf.session.live[k];
+        let v = WhatIf.session.live[k];
         if (v == null) return;   // key absent at enter → leave it absent (never write "null")
+        // The scenario's choices go live; its tax YEAR does not. Shipped tables from a 2027
+        // what-if become the live year's shipped tables (edited tables carry over as they are),
+        // and on 1 Jan the boot rollover moves them forward again.
+        if (k === STORAGE_KEY && typeof v === 'object') {
+          try { v = taxStateToYear(v, LIVE_TAX_YEAR); } catch (e) {}
+          if (v && v.taxYear !== LIVE_TAX_YEAR) v = Object.assign({}, v, { taxYear: LIVE_TAX_YEAR });
+        }
         try { localStorage.setItem(k, WI_RAW_KEYS.has(k) ? v : JSON.stringify(v)); } catch (e) {}
       });
       try { localStorage.removeItem(WI_SESSION_KEY); } catch (e) {}
@@ -17608,6 +17850,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       // to the pre-enter snapshot, same as the other true-exit paths, before WhatIf.session goes away.
       wiRestoreSessionOnlyFields();
       WhatIf.active = false; WhatIf.session = null; WhatIf.frozen = null;
+      // Activate does not repopulate (the DOM already shows the scenario), so the year switch
+      // must also move the tables ON SCREEN, or the recompute below saves the 2027 ones as live.
+      restoreLiveTaxYear();
       wiHideBanner();
       showToast('Activated — ' + (sm.monthsWritten || 0) + ' month plans installed (' + (sm.monthsOverwritten || 0) + ' replaced)');
       WhatIf.suppress = true;
@@ -17824,6 +18069,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       showToast(opts.toastLegacy || ('Loaded “' + displayName + '” into What-If Mode — legacy draft: comp applied; adjust the budget as needed'));
     }
     try { glRender(); sfRender(); } catch (e) {}   // reflect the loaded draftEntities immediately if the Budget tab is already open
+    await wiSyncTaxYear();
   }
   async function wiLoadDraftIntoMode(id) { return wiLoadScenarioIntoMode(id, {}); }
   async function wiPickerResumeParked(id) {

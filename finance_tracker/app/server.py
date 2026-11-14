@@ -370,13 +370,16 @@ class InputModel(BaseModel):
     fed_std_deduction: float | None = Field(None, alias="fedStd")
     fed_brackets: list[BracketModel] = Field(default_factory=list, alias="fedBrackets")
     # FICA
-    ss_wage_base: float = Field(184_500, alias="ssBase")
+    # Year-indexed figures default to None = "the caller sent nothing", and resolve from the chosen
+    # tax year's tax_data/<year>.json in calculate_endpoint (see `tax_year` below). They used to
+    # carry 2026 literals, which would have silently priced a 2027 request on 2026 limits.
+    ss_wage_base: float | None = Field(None, alias="ssBase")
     ss_rate: float = Field(0.062, alias="ssRate")
     medicare_rate: float = Field(0.0145, alias="medRate")
     addl_medicare_threshold: float | None = Field(None, alias="addlMedThresh")
     addl_medicare_rate: float = Field(0.009, alias="addlMedRate")
     # Roth IRA phase-out
-    roth_ira_limit: float = Field(7_500, alias="rothIraLimit")
+    roth_ira_limit: float | None = Field(None, alias="rothIraLimit")
     roth_ira_phase_in: float | None = Field(None, alias="rothIraPhaseIn")
     roth_ira_phase_out: float | None = Field(None, alias="rothIraPhaseOut")
     # Backdoor / mega-backdoor Roth and bonus
@@ -389,7 +392,13 @@ class InputModel(BaseModel):
     after_tax_401k: float = Field(0, alias="afterTax401k")
     # §415(c) annual-additions limit
     employer_401k_match: float = Field(0, alias="employer401kMatch")
-    sec415c_limit: float = Field(72_000, alias="sec415cLimit")
+    sec415c_limit: float | None = Field(None, alias="sec415cLimit")
+    # HSA legal limits (self / family). Optional for the same reason as the limits above.
+    hsa_limit_self: float | None = Field(None, alias="hsaLimitSelf")
+    hsa_limit_family: float | None = Field(None, alias="hsaLimitFamily")
+    # Which tax year's data file supplies every figure the caller did NOT send. Absent = the live
+    # year (see _live_tax_year). A value the caller does send always wins over the file.
+    tax_year: int | None = Field(None, alias="taxYear")
     # Investment income (taxed at filing, isolated from take-home)
     long_term_gains: float = Field(0, alias="longTermGains")
     short_term_gains: float = Field(0, alias="shortTermGains")
@@ -509,9 +518,11 @@ class InvestModel(BaseModel):
     )
 
     # Remaining annual contribution room
-    k401_room: float = Field(24_500.0, alias="k401Room")
-    hsa_room: float = Field(4_400.0, alias="hsaRoom")
-    ira_room: float = Field(7_500.0, alias="iraRoom")
+    # None = not sent; resolved from the chosen tax year's limits in _to_investing_profile.
+    k401_room: float | None = Field(None, alias="k401Room")
+    hsa_room: float | None = Field(None, alias="hsaRoom")
+    ira_room: float | None = Field(None, alias="iraRoom")
+    tax_year: int | None = Field(None, alias="taxYear")
     aftertax_401k_room: float = Field(0.0, alias="aftertax401kRoom")
 
     # Eligibility / situational flags
@@ -719,6 +730,7 @@ def _to_budgeting_inputs(m: BudgetModel) -> budgeting.Inputs:
 
 
 def _to_investing_profile(m: InvestModel) -> investing.Profile:
+    yd = _tax_year_figures(_resolve_tax_year_or_422(m.tax_year))
     return investing.Profile(
         age=m.age,
         state=m.state,
@@ -730,9 +742,9 @@ def _to_investing_profile(m: InvestModel) -> investing.Profile:
             "pct_of_salary": m.employer_match.pct_of_salary,
             "match_rate": m.employer_match.match_rate,
         },
-        k401_room=m.k401_room,
-        hsa_room=m.hsa_room,
-        ira_room=m.ira_room,
+        k401_room=m.k401_room if m.k401_room is not None else yd["k401Limit"],
+        hsa_room=m.hsa_room if m.hsa_room is not None else yd["hsaLimitSelf"],
+        ira_room=m.ira_room if m.ira_room is not None else yd["iraLimit"],
         aftertax_401k_room=m.aftertax_401k_room,
         hsa_eligible=m.hsa_eligible,
         roth_magi_over_limit=m.roth_magi_over_limit,
@@ -1116,36 +1128,94 @@ def theme_endpoint() -> dict:
     return theme
 
 
-def _load_tax_year_overlay() -> dict:
-    """Overlay year-dependent figures from the newest tax_data/<year>.json, if any.
+def _today() -> _date:
+    """The calendar date the live tax year is chosen from. A module-level seam so in-process
+    tests can monkeypatch it: nothing about tax-year selection may depend on the real clock.
+
+    ITC_TODAY=YYYY-MM-DD, when set, overrides the date. It exists for the browser (CDP) tests,
+    which run the server as a subprocess and so cannot monkeypatch this function. A malformed
+    value is ignored (the real date is used) rather than breaking the server."""
+    pinned = os.environ.get("ITC_TODAY")
+    if pinned:
+        try:
+            return _date.fromisoformat(pinned.strip())
+        except ValueError:
+            pass
+    return _date.today()
+
+
+def _tax_year_files() -> dict[int, Path]:
+    """{year: path} for every tax_data/<year>.json that ships, ascending by year."""
+    tdir = ROOT / "tax_data"
+    if not tdir.is_dir():
+        return {}
+    return {int(f.stem): f for f in sorted(tdir.glob("[0-9][0-9][0-9][0-9].json"))}
+
+
+def _available_tax_years() -> list[int]:
+    return sorted(_tax_year_files())
+
+
+def _live_tax_year() -> int | None:
+    """The year the live plan runs on: the newest data file whose year is <= the current calendar
+    year. If every file is for a later year, the oldest one (better than nothing). None when no
+    data file ships at all."""
+    years = _available_tax_years()
+    if not years:
+        return None
+    current = _today().year
+    eligible = [y for y in years if y <= current]
+    return eligible[-1] if eligible else years[0]
+
+
+def _read_tax_year_file(year: int) -> dict | None:
+    path = _tax_year_files().get(year)
+    if path is None:
+        return None
+    try:
+        data = json.loads(path.read_text())
+    except Exception:
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _load_tax_year_overlay(year: int | None = None) -> dict:
+    """Overlay year-dependent figures from tax_data/<year>.json, if any.
 
     Lets the annual IRS/SSA refresh be a data change (run scripts/update_tax_values.py)
-    rather than a code edit. Returns {} when no data file ships, so the literals in
-    defaults() remain the fallback. Picks the newest year file (clock-independent).
+    rather than a code edit. Returns {} when no matching data file ships, so the literals in
+    defaults() remain the fallback.
+
+    WHICH YEAR. With no `year`, the LIVE year: the newest file whose year is <= the current
+    calendar year (read through _today()); if every file is for a later year, the oldest file.
+    With an explicit `year`, exactly that file. This used to be "newest file wins", which was
+    clock-independent and wrong the moment next year's figures were published: IRS/SSA announce
+    them in October/November, so dropping in tax_data/2027.json in November 2026 would have moved
+    the live plan to 2027 two months early. Next year's file may now ship early and sits unused
+    (reachable with ?year= for What-If scenarios) until 1 January.
 
     BUG-0048 — this used to return `data["values"]` and nothing else, dropping `year`,
     `filingStatus` and `meta.lastVerified` on the floor. That single omission is why the client
     could not name the tax year it was rendering, and therefore why SIX user-visible year
     literals existed in index.html (the <title> among them). The refresh mechanism was already
-    correct: drop in tax_data/2027.json and every FIGURE updates. Every LABEL would still have
+    correct: drop in a new year file and every FIGURE updates. Every LABEL would still have
     said 2026 — the app computing one year while telling you another, which is worse than being
     wrong, because it is right while claiming not to be.
 
     The three provenance keys are namespaced (`taxYear`, not `year`) so they cannot collide with
-    anything in `values` now or after a future IRS refresh adds a field.
+    anything in `values` now or after a future IRS refresh adds a field. The optional `mfj`
+    object inside `values` is stripped from the flat overlay: it is consumed by defaults() into
+    filingStatusDefaults.mfj, and a top-level `mfj` would read like a scalar to the client.
     """
-    import json
-    tdir = ROOT / "tax_data"
-    if not tdir.is_dir():
+    if year is None:
+        year = _live_tax_year()
+    if year is None:
         return {}
-    files = sorted(tdir.glob("[0-9][0-9][0-9][0-9].json"))
-    if not files:
-        return {}
-    try:
-        data = json.loads(files[-1].read_text())
-    except Exception:
+    data = _read_tax_year_file(year)
+    if data is None:
         return {}
     out = dict(data.get("values", {}))
+    out.pop("mfj", None)
     if data.get("year") is not None:
         out["taxYear"] = int(data["year"])
     if data.get("filingStatus"):
@@ -1164,7 +1234,7 @@ def _retirement_thresholds_for(*, magi: float, age: float, ordinary_income: floa
     Every threshold is READ, never written here — the module has no literals of its own, so a
     figure missing from the data file degrades to "no answer" rather than to a stale 2026 one.
     """
-    d = defaults()
+    d = _defaults_for_year(None)   # the LIVE year, deliberately: the retirement planner is "today"
     single = (d.get("filingStatusDefaults") or {}).get("single") or {}
     return _rtax.compute_retirement_thresholds(
         magi,
@@ -1190,14 +1260,67 @@ def _retirement_thresholds_for(*, magi: float, age: float, ordinary_income: floa
     )
 
 
+def _tax_year_figures(year: int | None) -> dict:
+    """The /api/defaults figures for `year` (None = live year), for resolving request fields the
+    client did not send. Kept apart from the endpoint so the numbers come from ONE place."""
+    return _defaults_for_year(year)
+
+
+def _resolve_tax_year_or_422(year: int | None) -> int | None:
+    """Validate a request-body taxYear against the shipped data files. None passes through (live)."""
+    if year is not None and year not in _available_tax_years():
+        raise HTTPException(
+            status_code=422,
+            detail=f"No tax data for taxYear {year}. Available years: {_available_tax_years()}",
+        )
+    return year
+
+
 @app.get("/api/defaults")
-def defaults() -> dict:
+def defaults(year: int | None = None) -> dict:
     """Return all server-side default rates, brackets, and limits so the UI can hydrate.
 
     Year-dependent figures (brackets, std deduction, contribution limits, SS base, Roth
     MAGI band) are overlaid from tax_data/<year>.json when present — the literals below
     are the fallback. Refresh the data file with scripts/update_tax_values.py.
+
+    `?year=YYYY` returns that year's figures (404 if no such data file); without it, the live
+    year (_live_tax_year). Every response also carries `availableTaxYears`, `liveTaxYear` and
+    `shippedTablesByYear` (each year's shipped editable tax tables, so a client holding a saved
+    copy can tell "never edited, safe to upgrade" from "the user changed them").
     """
+    live = _live_tax_year()
+    if year is not None and year not in _available_tax_years():
+        raise HTTPException(
+            status_code=404,
+            detail=f"No tax data for year {year}. Available years: {_available_tax_years()}",
+        )
+    d = _defaults_for_year(year)
+    years = _available_tax_years()
+    d["availableTaxYears"] = years
+    d["liveTaxYear"] = live
+    d["shippedTablesByYear"] = {str(y): _shipped_tables(_defaults_for_year(y)) for y in years}
+    return d
+
+
+_SHIPPED_TABLE_KEYS = ("fedStd", "fedBrackets", "addlMedThresh")
+_SHIPPED_FICA_KEYS = ("ssBase", "ssRate", "medRate", "addlMedRate")
+
+
+def _shipped_tables(d: dict) -> dict:
+    """One year's shipped editable tax tables per filing status, in the units /api/defaults uses."""
+    fica = {k: d[k] for k in _SHIPPED_FICA_KEYS}
+    fsd = d["filingStatusDefaults"]
+    return {
+        status: {**{k: fsd[status][k] for k in _SHIPPED_TABLE_KEYS}, **fica}
+        for status in ("single", "mfj")
+    }
+
+
+def _defaults_for_year(year: int | None) -> dict:
+    """The /api/defaults body for one year (None = the live year), without the cross-year keys."""
+    if year is None:
+        year = _live_tax_year()
     d = {
         # ---- Tax brackets ----
         "fedBrackets": [{"upper": b.upper, "rate": b.rate} for b in calc.DEFAULT_FED_BRACKETS],
@@ -1235,13 +1358,21 @@ def defaults() -> dict:
         # ---- Not-financial-advice disclaimer ----
         "disclaimer": _DISCLAIMER,
     }
-    d.update(_load_tax_year_overlay())   # newest tax_data/<year>.json wins, if present
+    d.update(_load_tax_year_overlay(year))   # the chosen (default: live) tax_data/<year>.json wins
+    year_data = _read_tax_year_file(year) if year is not None else None
+    year_mfj = ((year_data or {}).get("values") or {}).get("mfj") or {}
 
     # Per-filing-status federal defaults so the UI can repopulate the bracket table and
     # the NIIT / Add'l-Medicare / LTCG / Roth-MAGI thresholds when the user switches status.
     # "single" mirrors the (possibly overlaid) values above; "mfj" layers the calculator's
-    # MFJ overrides so there is one source of truth (calc.FILING_STATUS_OVERRIDES).
+    # MFJ overrides so there is one source of truth (calc.FILING_STATUS_OVERRIDES), except the
+    # four figures the year file carries in its optional values.mfj object, which win.
     _mfj = calc.FILING_STATUS_OVERRIDES["mfj"]
+    _mfj_brackets = (
+        [{"upper": b["upper"], "rate": b["rate"]} for b in year_mfj["fedBrackets"]]
+        if year_mfj.get("fedBrackets")
+        else [{"upper": b.upper, "rate": b.rate} for b in _mfj["fed_brackets"]]
+    )
     d["filingStatusDefaults"] = {
         "single": {
             "fedStd": d["fedStd"],
@@ -1254,14 +1385,14 @@ def defaults() -> dict:
             "rothIraPhaseOut": d["rothIraPhaseOut"],
         },
         "mfj": {
-            "fedStd": _mfj["fed_std_deduction"],
-            "fedBrackets": [{"upper": b.upper, "rate": b.rate} for b in _mfj["fed_brackets"]],
+            "fedStd": year_mfj.get("fedStd", _mfj["fed_std_deduction"]),
+            "fedBrackets": _mfj_brackets,
             "addlMedThresh": _mfj["addl_medicare_threshold"],
             "niitThreshold": _mfj["niit_threshold"],
             "ltcg0pctUpper": _mfj["ltcg_0pct_upper"],
             "ltcg15pctUpper": _mfj["ltcg_15pct_upper"],
-            "rothIraPhaseIn": _mfj["roth_ira_phase_in"],
-            "rothIraPhaseOut": _mfj["roth_ira_phase_out"],
+            "rothIraPhaseIn": year_mfj.get("rothIraPhaseIn", _mfj["roth_ira_phase_in"]),
+            "rothIraPhaseOut": year_mfj.get("rothIraPhaseOut", _mfj["roth_ira_phase_out"]),
         },
     }
     return d
@@ -1294,14 +1425,25 @@ def calculate_endpoint(inp: InputModel) -> dict:
     # A value the caller actually sent always wins over it: the constants stay editable, which is
     # the point of exposing them at all.
     #
-    # KNOWN LIMIT, recorded rather than silently accepted: the MFJ figures live in calculator.py,
-    # not in tax_data/<year>.json. The annual refresh (scripts/update_tax_values.py) therefore
-    # updates the single-filer constants and leaves MFJ frozen in code. That is a smaller problem
-    # than shipping single-filer math under an MFJ label, which is what this replaces, but it is
-    # the same static-data class BUG-0048 was about and it wants its own change.
+    # KNOWN LIMIT, recorded rather than silently accepted: only four MFJ figures (fedStd,
+    # fedBrackets, rothIraPhaseIn/Out) can come from tax_data/<year>.json (its optional values.mfj
+    # object, used for them below); the rest (NIIT, LTCG bands, Add'l Medicare) still live in
+    # calculator.py and are frozen at 2026 until moved.
     _fs_base = calc.Inputs.for_filing_status(inp.filing_status)
     def _fs(sent, attr):
         return getattr(_fs_base, attr) if sent is None else sent
+
+    # The tax year's data file supplies every year-indexed figure the caller did NOT send (default:
+    # the live year). Resolved here, not in calculator.py, which stays pure: it only ever receives
+    # numbers. Fed std / brackets / Roth MAGI band come from the year file's per-status table so a
+    # `taxYear: 2027` request is not priced on 2026 brackets; a value the caller sent always wins.
+    _year = _resolve_tax_year_or_422(inp.tax_year)
+    _yd = _tax_year_figures(_year)
+    _yfs = _yd["filingStatusDefaults"][inp.filing_status]
+    def _yr(sent, key):
+        return _yd[key] if sent is None else sent
+    def _yr_fs(sent, key):
+        return _yfs[key] if sent is None else sent
 
     inputs = calc.Inputs(
         salary=inp.salary,
@@ -1323,24 +1465,28 @@ def calculate_endpoint(inp: InputModel) -> dict:
         gtli=inp.gtli,
         state=inp.state,  # type: ignore[arg-type]
         filing_status=inp.filing_status,  # type: ignore[arg-type]
-        fed_std_deduction=_fs(inp.fed_std_deduction, 'fed_std_deduction'),
+        fed_std_deduction=_yr_fs(inp.fed_std_deduction, "fedStd"),
         # Empty means unset here, the same as None above -- and the fallback is now the
         # STATUS's bracket table rather than the single-filer one.
-        fed_brackets=_to_brackets(inp.fed_brackets, _fs_base.fed_brackets),
-        ss_wage_base=inp.ss_wage_base,
+        fed_brackets=_to_brackets(
+            inp.fed_brackets,
+            [calc.Bracket(upper=b["upper"], rate=b["rate"]) for b in _yfs["fedBrackets"]]),
+        ss_wage_base=_yr(inp.ss_wage_base, "ssBase"),
         ss_rate=inp.ss_rate,
         medicare_rate=inp.medicare_rate,
         addl_medicare_threshold=_fs(inp.addl_medicare_threshold, 'addl_medicare_threshold'),
         addl_medicare_rate=inp.addl_medicare_rate,
-        roth_ira_limit=inp.roth_ira_limit,
-        roth_ira_phase_in=_fs(inp.roth_ira_phase_in, 'roth_ira_phase_in'),
-        roth_ira_phase_out=_fs(inp.roth_ira_phase_out, 'roth_ira_phase_out'),
+        roth_ira_limit=_yr(inp.roth_ira_limit, "rothIraLimit"),
+        roth_ira_phase_in=_yr_fs(inp.roth_ira_phase_in, "rothIraPhaseIn"),
+        roth_ira_phase_out=_yr_fs(inp.roth_ira_phase_out, "rothIraPhaseOut"),
         backdoor_roth=inp.backdoor_roth,
         bonus=inp.bonus,
         bonus_actual=inp.bonus_actual,
         after_tax_401k=inp.after_tax_401k,
         employer_401k_match=inp.employer_401k_match,
-        sec415c_limit=inp.sec415c_limit,
+        sec415c_limit=_yr(inp.sec415c_limit, "sec415cLimit"),
+        hsa_limit_self=_yr(inp.hsa_limit_self, "hsaLimitSelf"),
+        hsa_limit_family=_yr(inp.hsa_limit_family, "hsaLimitFamily"),
         long_term_gains=inp.long_term_gains,
         short_term_gains=inp.short_term_gains,
         qualified_dividends=inp.qualified_dividends,

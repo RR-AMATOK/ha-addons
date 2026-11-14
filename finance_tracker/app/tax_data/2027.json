@@ -1,0 +1,177 @@
+{
+  "year": 2027,
+  "filingStatus": "single",
+  "meta": {
+    "description": "IRS / SSA inflation-adjusted figures for tax year 2027 (single filer, with an optional mfj block).",
+    "lastVerified": "2026-11-12",
+    "note": "Editable estimates. Verify against the primary IRS/SSA sources below before relying for filing or withholding. ssRate, medRate, addlMedThresh and addlMedRate are statutory and not indexed (same as 2026). The healthcare figures listed in carriedForward have NOT been researched for 2027: they are the 2026 values, carried forward so retirement_tax thresholds keep an answer on 1 Jan 2027.",
+    "generatedBy": "verified 2026-11-12 against IR-2026-133 (Rev. Proc. 2026-35), IR-2026-136, Notice 2026-66, Rev. Proc. 2026-24 and the SSA 2027 wage-base announcement (Oct 14 2026)",
+    "carriedForward": [
+      "fplSingle",
+      "fplPerAdditionalPerson",
+      "acaApplicablePct",
+      "acaSubsidyCliffFplPct",
+      "acaBenchmarkMonthlyAge40",
+      "acaAgeFactor40",
+      "acaAgeFactor64",
+      "medicaidExpandedTX",
+      "medicarePartBStandardMonthly",
+      "irmaaFirstTierMagiSingle",
+      "irmaaLookbackYears",
+      "medicareEligibilityAge"
+    ]
+  },
+  "values": {
+    "fedStd": 16600,
+    "ssBase": 192300,
+    "ssRate": 0.062,
+    "medRate": 0.0145,
+    "addlMedThresh": 200000,
+    "addlMedRate": 0.009,
+    "k401Limit": 25500,
+    "iraLimit": 7500,
+    "hsaLimitSelf": 4500,
+    "hsaLimitFamily": 9000,
+    "hsaCatchUp": 1000,
+    "sec415cLimit": 75000,
+    "rothIraLimit": 7500,
+    "rothIraPhaseIn": 158000,
+    "rothIraPhaseOut": 173000,
+    "fedBrackets": [
+      {
+        "upper": 12800,
+        "rate": 0.1
+      },
+      {
+        "upper": 52025,
+        "rate": 0.12
+      },
+      {
+        "upper": 109125,
+        "rate": 0.22
+      },
+      {
+        "upper": 208325,
+        "rate": 0.24
+      },
+      {
+        "upper": 264550,
+        "rate": 0.32
+      },
+      {
+        "upper": 661375,
+        "rate": 0.35
+      },
+      {
+        "upper": null,
+        "rate": 0.37
+      }
+    ],
+    "fplSingle": 15650,
+    "fplPerAdditionalPerson": 5500,
+    "acaApplicablePct": [
+      {
+        "fplPct": 133,
+        "startPct": 2.1,
+        "endPct": 2.1
+      },
+      {
+        "fplPct": 150,
+        "startPct": 3.14,
+        "endPct": 4.19
+      },
+      {
+        "fplPct": 200,
+        "startPct": 4.19,
+        "endPct": 6.6
+      },
+      {
+        "fplPct": 250,
+        "startPct": 6.6,
+        "endPct": 8.44
+      },
+      {
+        "fplPct": 300,
+        "startPct": 8.44,
+        "endPct": 9.96
+      },
+      {
+        "fplPct": 400,
+        "startPct": 9.96,
+        "endPct": 9.96
+      }
+    ],
+    "acaSubsidyCliffFplPct": 400,
+    "acaBenchmarkMonthlyAge40": 545,
+    "acaAgeFactor40": 1.278,
+    "acaAgeFactor64": 3.0,
+    "medicaidExpandedTX": false,
+    "medicarePartBStandardMonthly": 202.9,
+    "irmaaFirstTierMagiSingle": 109000,
+    "irmaaLookbackYears": 2,
+    "medicareEligibilityAge": 65,
+    "mfj": {
+      "fedStd": 33200,
+      "fedBrackets": [
+        {
+          "upper": 25600,
+          "rate": 0.1
+        },
+        {
+          "upper": 104050,
+          "rate": 0.12
+        },
+        {
+          "upper": 218250,
+          "rate": 0.22
+        },
+        {
+          "upper": 416650,
+          "rate": 0.24
+        },
+        {
+          "upper": 529100,
+          "rate": 0.32
+        },
+        {
+          "upper": 793650,
+          "rate": 0.35
+        },
+        {
+          "upper": null,
+          "rate": 0.37
+        }
+      ],
+      "rothIraPhaseIn": 250000,
+      "rothIraPhaseOut": 260000
+    }
+  },
+  "sources": {
+    "fedStd": "https://www.irs.gov/newsroom/irs-releases-tax-inflation-adjustments-for-tax-year-2027-taxpayers-continue-to-benefit-from-the-working-families-tax-cuts",
+    "fedBrackets": "https://www.irs.gov/newsroom/irs-releases-tax-inflation-adjustments-for-tax-year-2027-taxpayers-continue-to-benefit-from-the-working-families-tax-cuts",
+    "mfj": "https://www.irs.gov/newsroom/irs-releases-tax-inflation-adjustments-for-tax-year-2027-taxpayers-continue-to-benefit-from-the-working-families-tax-cuts (MFJ standard deduction and brackets); Roth IRA MFJ phase-in/out: https://www.irs.gov/newsroom/401k-limit-increases-to-25500-for-2027-ira-limit-remains-7500",
+    "ssBase": "https://www.ssa.gov/oact/cola/cbb.html",
+    "addlMedThresh": "https://www.irs.gov/taxtopics/tc560",
+    "k401Limit": "https://www.irs.gov/newsroom/401k-limit-increases-to-25500-for-2027-ira-limit-remains-7500",
+    "iraLimit": "https://www.irs.gov/newsroom/401k-limit-increases-to-25500-for-2027-ira-limit-remains-7500",
+    "rothIraLimit": "https://www.irs.gov/newsroom/401k-limit-increases-to-25500-for-2027-ira-limit-remains-7500",
+    "rothIraPhaseIn": "https://www.irs.gov/newsroom/401k-limit-increases-to-25500-for-2027-ira-limit-remains-7500",
+    "rothIraPhaseOut": "https://www.irs.gov/newsroom/401k-limit-increases-to-25500-for-2027-ira-limit-remains-7500",
+    "sec415cLimit": "https://www.irs.gov/pub/irs-drop/n-26-66.pdf",
+    "hsaLimitSelf": "https://www.irs.gov/pub/irs-drop/rp-26-24.pdf",
+    "hsaLimitFamily": "https://www.irs.gov/pub/irs-drop/rp-26-24.pdf",
+    "hsaCatchUp": "https://www.irs.gov/pub/irs-drop/rp-26-24.pdf",
+    "fplSingle": "2026 figure carried forward unchanged (2027 not yet researched): https://aspe.hhs.gov/topics/poverty-economic-mobility/poverty-guidelines",
+    "fplPerAdditionalPerson": "2026 figure carried forward unchanged (2027 not yet researched): https://aspe.hhs.gov/topics/poverty-economic-mobility/poverty-guidelines",
+    "acaApplicablePct": "2026 figure carried forward unchanged (2027 not yet researched): https://www.irs.gov/pub/irs-drop/rp-25-25.pdf",
+    "acaSubsidyCliffFplPct": "2026 figure carried forward unchanged (2027 not yet researched): https://www.congress.gov/crs-product/R48290",
+    "acaBenchmarkMonthlyAge40": "2026 figure carried forward unchanged (2027 not yet researched): https://www.moneygeek.com/insurance/health/aca-premiums-2026/",
+    "acaAgeFactor40": "2026 figure carried forward unchanged (2027 not yet researched): see tax_data/2026.json",
+    "acaAgeFactor64": "2026 figure carried forward unchanged (2027 not yet researched): see tax_data/2026.json",
+    "medicaidExpandedTX": "2026 figure carried forward unchanged (2027 not yet researched): https://coveredusa.org/en/qa/state-medicaid-expansion-status",
+    "medicarePartBStandardMonthly": "2026 figure carried forward unchanged (2027 not yet researched): https://www.kiplinger.com/retirement/medicare/medicare-premiums-2026-irmaa-brackets-and-surcharges-for-parts-b-and-d",
+    "irmaaFirstTierMagiSingle": "2026 figure carried forward unchanged (2027 not yet researched): https://www.kiplinger.com/retirement/medicare/medicare-premiums-2026-irmaa-brackets-and-surcharges-for-parts-b-and-d",
+    "irmaaLookbackYears": "2026 figure carried forward unchanged (2027 not yet researched): see tax_data/2026.json",
+    "medicareEligibilityAge": "2026 figure carried forward unchanged (2027 not yet researched): see tax_data/2026.json"
+  }
+}

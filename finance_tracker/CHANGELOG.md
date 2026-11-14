@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.10.8
+
+**New: the 2027 IRS figures, and What-If scenarios that use them**
+
+- The app now knows the 2027 limits: 401(k) $25,500, IRA and Roth IRA $7,500, HSA $4,500 self-only /
+  $9,000 family, the §415(c) total 401(k) cap $75,000, the Roth IRA income range ($158,000-$173,000 single),
+  the 2027 tax brackets, the $16,600 standard deduction and the $192,300 Social Security wage base.
+- **Your real plan stays on 2026 until 1 January**, then moves to 2027 by itself. Tax-table figures you never
+  changed move to the new year; any figure you typed yourself is kept.
+- **A What-If uses the year it starts in.** Set "Activate from" (under Details) to January 2027 or later and the
+  scenario uses the 2027 figures; the banner says "2027 IRS figures". Leaving the what-if, or holding "real",
+  puts your real numbers back on 2026. Activating a 2027 what-if keeps your real tax tables on 2026.
+- The Max-out planner quotes the year's caps (it had $72k and $24,500 written in), and in a year that has not
+  started yet it does not count this year's contributions as already in.
+- On the add-on, the new year begins on the server's date, which is usually UTC: in US time zones that is the
+  evening of 31 December.
+
 ## 0.10.7
 
 **Fixed: card groups (and other changes) could disappear after an update or when you used a second device**
