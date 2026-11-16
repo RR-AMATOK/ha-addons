@@ -1,5 +1,41 @@
 # Changelog
 
+## 0.10.9
+
+**New: a Reports screen on Actuals, a Household view, a job-change switch, and your investing total with the rent help**
+
+**Reports (Actuals ▸ Reports)**
+
+- A second screen on Actuals that shows where your money went for a month, a year or year to date, and how it compares.
+- Pick **vs previous**, **vs last year** or no comparison, and step through periods. The verdict comes first ("April: $4,120, 12% more than March"), with the date range, what is pending, and how current the logging is underneath.
+- The table breaks the spending down by bucket, and below it "What moved" lists the biggest category changes — tap one to jump to that row in the table.
+- A 12-month chart marks each month as fully logged, partly logged or not logged, with the average of the complete months.
+- It is honest about incomplete data: a month that is only partly logged is not compared, and a year in progress against a whole year is not called more or less. One spending definition, as in Plan vs actual and Overview: your share; card payments and transfers excluded, refunds subtract, investing apart.
+
+**Actuals card totals follow the bucket filters**
+
+- The totals line above the ledger used to show each card's whole balance no matter which bucket filter you had on. Now an account filter still shows the card's own Owed and Pending; a bucket filter shows that bucket's share of them (the same split Your cards lists); and a finer filter (category, tag, amount, shared) shows just what the rows prove — Charges, Paid, Pending and their net — with a line saying Owed is a card balance and so needs at most a bucket filter.
+
+**Household: a bill you help with, and a Me / Household view (Budget ▸ Household)**
+
+- A new **Household** card on Budget, for projecting with your partner's numbers without merging your finances.
+- **A bill you help with:** set an amount per month and the bill it joins (Rent by default). It appears in the budget as an extra row under that bill — the Actuals plan line is the bill plus the help, your Remaining drops once, and your partner owes her share of that bill less the help, both when you type a transaction and when a scheduled bill is confirmed.
+- **What she invests:** her investing per paycheck, pay frequency, invested balance and monthly spending.
+- On the **FIRE tab and the Overview forecast** there are now **Me / Household** chips. Household layers her per-paycheck investing, what she has invested today and her yearly spending onto your own figures; Me is exactly as before, and it is what your plan and progress log are measured against. The chips only change what is shown — your inputs are never touched.
+- Everything is view-only: nothing is merged and nothing is shared. With no household details filled in, everything looks as before.
+
+**Job change: an on/off switch (Tax ▸ Changing jobs mid-year)**
+
+- A switch at the top of the Job change card: "Use this job change in my budget".
+- On: your budget runs on the job change's paycheck figures, and Tax tab edits won't move it. Off: the card grays out, and your budget runs on the Tax tab take-home again (the catch-up take-home, in catch-up mode).
+- Switching off keeps everything on the card; the Budget shows a line naming where your monthly base runs from, with a link back to the card.
+
+**Investing total, with the rent help you give (Budget ▸ Budget summary)**
+
+- In By bucket, under Investments: a **Rent help** row — the amount, at your pay frequency — and a bold **Investing total** row that adds it to your own investing, per paycheck, per month and per year.
+- The **Investing** tile counts the help too: its figure, its percentage and its grade against the target, and its source line names it ("plan + payroll + $214.00 Rent help").
+- The help is still spent once, in the bill it joins, so nothing is double-counted. With no help set, the budget looks exactly as before.
+
 ## 0.10.8
 
 **New: the 2027 IRS figures, and What-If scenarios that use them**

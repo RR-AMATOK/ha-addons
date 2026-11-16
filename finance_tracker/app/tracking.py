@@ -163,24 +163,29 @@ def _spend_triple(gross: int, partner: int) -> dict:
 
 
 def spending_coverage(month: str, *, has_rows: bool, last_human_on: str | None,
-                      first_txn_on: str | None, today: str) -> str:
+                      first_txn_on: str | None, today: str, end: str | None = None) -> str:
     """`none` | `partial` | `complete` for one month (brief 4.1 / 4.3).
 
     complete = a PAST month (strictly before today's month) whose last person-typed spend row is
     within COMPLETE_MONTH_SLACK_DAYS of month end, and whose tracking started on or before the
     month's 1st (so a month the user joined part-way through is never "complete").
+
+    `end` (report same-days windows only) is the window's last day, in place of the month's: a
+    window that stops on the 20th is fully logged when a person typed something within the slack
+    of the 20th. Omitted, it is the month's end and the rule is exactly the one above.
     """
     if not has_rows:
         return "none"
     if month >= today[:7] or not last_human_on or not first_txn_on:
         return "partial"
-    cutoff = (date.fromisoformat(month_end(month)) - timedelta(days=COMPLETE_MONTH_SLACK_DAYS)).isoformat()
+    cutoff = (date.fromisoformat(end or month_end(month)) - timedelta(days=COMPLETE_MONTH_SLACK_DAYS)).isoformat()
     if last_human_on >= cutoff and first_txn_on <= f"{month}-01":
         return "complete"
     return "partial"
 
 
-def spending_from_rows(rows: list[dict], month: str, today: str, first_txn_on: str | None = None) -> dict:
+def spending_from_rows(rows: list[dict], month: str, today: str, first_txn_on: str | None = None,
+                       count_rows: bool = False) -> dict:
     """Pure: one month of `tracking_store._month_txn_rows` rows -> the spending-v1 figures.
 
     All money is integer cents; nothing is rounded and nothing is clamped (a bucket or category
@@ -201,8 +206,18 @@ def spending_from_rows(rows: list[dict], month: str, today: str, first_txn_on: s
     Unlike the rest of this module, which emits float dollars, this emits integer CENTS: the
     figures are compared across screens to the cent, and a float would make that comparison a
     rounding argument.
+
+    `count_rows=True` (the report endpoint) adds, without touching any amount: `n` on every
+    bucket and (bucket, category) row and a top-level `n` (counted transactions or split legs;
+    the synthetic fund-fold rows are not transactions and are not counted), and a top-level
+    `humanDays` (distinct dates, on or before `today`, on which a person logged an out row). The
+    default leaves the `/metrics` payload byte-identical.
     """
     buckets: dict[str, list[int]] = {}
+    bucket_n: dict[str, int] = {}
+    cell_n: dict[tuple, int] = {}
+    human_days: set[str] = set()
+    n_total = 0
     cells: dict[tuple, list[int]] = {}
     invested = [0, 0]
     total = [0, 0]
@@ -220,6 +235,8 @@ def spending_from_rows(rows: list[dict], month: str, today: str, first_txn_on: s
         if (r.get("source") in HUMAN_SOURCES and r["posted_on"] <= today
                 and (last_human is None or r["posted_on"] > last_human)):
             last_human = r["posted_on"]
+        if r.get("source") in HUMAN_SOURCES and r["posted_on"] <= today:
+            human_days.add(r["posted_on"])
         gross = int(r["amount_cents"])
         partner = int(r.get("partner_cents") or 0)
         key = _spend_bucket_key(r.get("bucket"))
@@ -238,6 +255,10 @@ def spending_from_rows(rows: list[dict], month: str, today: str, first_txn_on: s
         c = cells.setdefault((key, cat), [0, 0])
         c[0] += gross
         c[1] += partner
+        if r.get("source") != "fund_fold":
+            n_total += 1
+            bucket_n[bkey] = bucket_n.get(bkey, 0) + 1
+            cell_n[(key, cat)] = cell_n.get((key, cat), 0) + 1
         if r.get("status") == "pending":
             pending_txns.add(r.get("txn_id") if r.get("txn_id") is not None else id(r))
             pending_value += gross - partner
@@ -246,14 +267,17 @@ def spending_from_rows(rows: list[dict], month: str, today: str, first_txn_on: s
                                  first_txn_on=first_txn_on, today=today)
     if not has_rows:
         null = {"value": None, "gross": None, "partnerShare": None}
-        return {"month": month, "coverage": coverage, "spending": dict(null),
-                "pending": {"count": 0, "value": 0}, "lastHumanSpendOn": None,
-                "buckets": {}, "invested": dict(null), "rows": []}
+        out = {"month": month, "coverage": coverage, "spending": dict(null),
+               "pending": {"count": 0, "value": 0}, "lastHumanSpendOn": None,
+               "buckets": {}, "invested": dict(null), "rows": []}
+        if count_rows:
+            out.update(n=0, humanDays=0)
+        return out
 
     def _order(k):          # None sorts after every string, for both bucket and category
         return (k is None, k or "")
 
-    return {
+    out = {
         "month": month,
         "coverage": coverage,
         "spending": _spend_triple(*total),
@@ -266,6 +290,205 @@ def spending_from_rows(rows: list[dict], month: str, today: str, first_txn_on: s
             for (b, c) in sorted(cells, key=lambda bc: (_order(bc[0]), _order(bc[1])))
         ],
     }
+    if count_rows:
+        for k, b in out["buckets"].items():
+            b["n"] = bucket_n.get(k, 0)
+        for row in out["rows"]:
+            row["n"] = cell_n.get((_spend_bucket_key(row["bucket"]), row["category"]), 0)
+        out.update(n=n_total, humanDays=len(human_days))
+    return out
+
+
+# ---------- spending report: periods, comparison, same-days cut (metrics R2) ----------
+#
+# Everything here is arithmetic over per-month figures from `spending_from_rows`; there is no
+# second definition of "spending". A window is a list of whole months (or, for the same-days
+# basis, one month cut at a day) and its figures are the SUM of its months' figures, so YTD equals
+# the sum of its months by construction.
+
+REPORT_PERIODS: tuple[str, ...] = ("month", "year", "ytd")
+REPORT_COMPARES: tuple[str, ...] = ("prior", "yoy", "none")
+REPORT_BASES: tuple[str, ...] = ("whole", "sameDays")
+
+# A percentage is withheld when its base is smaller than this ($50), or either side has fewer
+# than PCT_MIN_TXNS transactions (brief 4.4): "+400%" on a $3 base is noise, not a finding.
+PCT_MIN_BASE_CENTS = 5000
+PCT_MIN_TXNS = 3
+# A part-logged CURRENT side supports a same-days comparison only with this many days on which a
+# person logged spending (brief 4.3). The brief's number, a proposal, kept in one place.
+SAME_DAYS_MIN_HUMAN_DAYS = 7
+SERIES_MAX_MONTHS = 12
+
+
+def shift_month(month: str, delta: int) -> str:
+    """'YYYY-MM' moved by `delta` months (negative = earlier); January - 1 is the prior December."""
+    idx = int(month[:4]) * 12 + (int(month[5:]) - 1) + delta
+    return f"{idx // 12:04d}-{idx % 12 + 1:02d}"
+
+
+def report_months(period: str, anchor: str) -> list[str]:
+    """The whole months a period covers, ordered. `month` = the anchor; `year` = Jan..Dec of the
+    anchor's calendar year; `ytd` = Jan..the anchor month."""
+    year = anchor[:4]
+    if period == "month":
+        return [anchor]
+    if period == "ytd":
+        return [f"{year}-{m:02d}" for m in range(1, int(anchor[5:]) + 1)]
+    if period == "year":
+        return [f"{year}-{m:02d}" for m in range(1, 13)]
+    raise ValueError(f"unknown period {period!r}")
+
+
+def compare_anchor(period: str, anchor: str, compare: str) -> str | None:
+    """The anchor month of the comparison window, or None for compare='none'.
+
+    prior  month: the previous month (January -> the prior December); year/ytd: the same window one
+           calendar year earlier (the previous year, or the same Jan..month span a year earlier)
+    yoy    month: the same month one year earlier; year/ytd: identical to `prior`
+    YYYY-MM  an explicit anchor, windowed by the SAME period (month: that month; ytd: Jan..that
+           month of its year; year: that month's calendar year)
+    """
+    if compare == "none":
+        return None
+    if compare == "prior":
+        return shift_month(anchor, -1 if period == "month" else -12)
+    if compare == "yoy":
+        return shift_month(anchor, -12)
+    return compare
+
+
+def _add(a: int | None, b: int | None) -> int | None:
+    return b if a is None else a if b is None else a + b
+
+
+def _sum_triples(parts: list[dict]) -> dict:
+    """Σ of {value, gross, partnerShare} triples; None only when EVERY part is None (no data)."""
+    out: dict = {"value": None, "gross": None, "partnerShare": None}
+    for p in parts:
+        for k in out:
+            out[k] = _add(out[k], p[k])
+    return out
+
+
+def report_month_figures(rows: list[dict], month: str, today: str, first_txn_on: str | None,
+                         cut_day: int | None = None) -> dict:
+    """One month's figures for the report, whole or cut at `cut_day` (days 1..cut_day).
+
+    Always `spending_from_rows`, so a cut month and a whole month cannot disagree about what
+    counts. `cut_day` is clamped to the month's length (Mar 30 meets Feb 28; 2028-02-29 meets
+    2027-02-28). Adds `hasFold` (the month carries synthetic sinking-fund rows, which sit on the
+    1st and cannot be placed on a day, so a cut of that month is not trustworthy) and `end`.
+
+    A cut window's `coverage` is NOT the month's: it is the month's rule applied to the window's
+    own last day, fed the month's last person-typed row (a month logged through the 28th is fully
+    logged for days 1..20 too) -- see `spending_coverage(end=...)`.
+    """
+    whole = spending_from_rows(rows, month, today, first_txn_on, count_rows=True)
+    has_fold = any(r.get("source") == "fund_fold" for r in rows)
+    if cut_day is None:
+        return {**whole, "hasFold": has_fold, "end": month_end(month)}
+    end = f"{month}-{min(cut_day, int(month_end(month)[8:])):02d}"
+    cut = spending_from_rows([r for r in rows if r["posted_on"] <= end], month, today,
+                             first_txn_on, count_rows=True)
+    cut["coverage"] = spending_coverage(
+        month, has_rows=cut["spending"]["value"] is not None, last_human_on=whole["lastHumanSpendOn"],
+        first_txn_on=first_txn_on, today=today, end=end)
+    return {**cut, "hasFold": has_fold, "end": end}
+
+
+def build_window(figures: list[dict], *, window_from: str, window_to: str, first_txn_on: str | None) -> dict:
+    """Sum per-month figures (each from `spending_from_rows(..., count_rows=True)`, possibly cut,
+    with the window-aware `coverage` already set) into one report window W (integer cents).
+
+    `from` is clipped to the first transaction when tracking began inside the window ("Since
+    Jun 12"); `to` is never clipped to today, since rows dated ahead count in their month.
+    `partial` is True unless every month of the window is `complete`.
+    """
+    frm = first_txn_on if (first_txn_on and window_from < first_txn_on <= window_to) else window_from
+    buckets: dict[str, dict] = {}
+    cells: dict[tuple, dict] = {}
+    for f in figures:
+        for k, b in f["buckets"].items():
+            acc = buckets.setdefault(k, {"value": 0, "gross": 0, "partnerShare": 0, "n": 0})
+            for fld in ("value", "gross", "partnerShare", "n"):
+                acc[fld] += b[fld]
+        for r in f["rows"]:
+            acc = cells.setdefault((r["bucket"], r["category"]),
+                                   {"value": 0, "gross": 0, "partnerShare": 0, "n": 0})
+            for fld in ("value", "gross", "partnerShare", "n"):
+                acc[fld] += r[fld]
+
+    def _order(k):
+        return (k is None, k or "")
+
+    complete = sum(1 for f in figures if f["coverage"] == "complete")
+    return {
+        "from": frm,
+        "to": window_to,
+        "months": [f["month"] for f in figures],
+        "days": (date.fromisoformat(window_to) - date.fromisoformat(frm)).days + 1,
+        "partial": complete < len(figures),
+        "completeMonths": complete,
+        "humanDays": sum(f["humanDays"] for f in figures),
+        "n": sum(f["n"] for f in figures),
+        "spending": _sum_triples([f["spending"] for f in figures]),
+        "invested": _sum_triples([f["invested"] for f in figures]),
+        "pending": {"count": sum(f["pending"]["count"] for f in figures),
+                    "value": sum(f["pending"]["value"] for f in figures)},
+        "buckets": {k: buckets[k] for k in sorted(buckets)},
+        "rows": [{"bucket": b, "category": c, **cells[(b, c)]}
+                 for (b, c) in sorted(cells, key=lambda bc: (_order(bc[0]), _order(bc[1])))],
+    }
+
+
+def pct_bp(delta: int | None, base: int | None, n_current: int, n_compare: int) -> int | None:
+    """Signed basis points of `delta` over the compare-side `base`, rounded half away from zero,
+    in integer arithmetic. None (never a number) under the ONE suppression rule: the base is
+    missing, under PCT_MIN_BASE_CENTS (which also covers zero and negative), or either side has
+    fewer than PCT_MIN_TXNS transactions."""
+    if delta is None or base is None or base < PCT_MIN_BASE_CENTS:
+        return None
+    if n_current < PCT_MIN_TXNS or n_compare < PCT_MIN_TXNS:
+        return None
+    magnitude = (abs(delta) * 20000 + base) // (2 * base)
+    return -magnitude if delta < 0 else magnitude
+
+
+def _delta_triple(cur: dict | None, cmp: dict | None, n_cur: int, n_cmp: int) -> dict:
+    """current - compare for one {value, gross, partnerShare}. A missing side is None, not 0."""
+    if cur is None or cmp is None or cur["value"] is None or cmp["value"] is None:
+        return {"value": None, "gross": None, "partnerShare": None, "pctBp": None}
+    out = {k: cur[k] - cmp[k] for k in ("value", "gross", "partnerShare")}
+    out["pctBp"] = pct_bp(out["value"], cmp["value"], n_cur, n_cmp)
+    return out
+
+
+def window_deltas(current: dict, compare: dict) -> dict:
+    """delta = current - compare for the total, every bucket and every (bucket, category) row.
+
+    A bucket or row present on only one side is a real zero on the other when that side has data
+    (the month was logged, nothing landed there), so its delta is the other side's figure. When
+    either side has NO data at all, every figure is None: not logging is not spending nothing.
+    """
+    total = _delta_triple(current["spending"], compare["spending"], current["n"], compare["n"])
+    if total["value"] is None:
+        return {"spending": total, "buckets": {}, "rows": []}
+    zero = {"value": 0, "gross": 0, "partnerShare": 0, "n": 0}
+
+    def _order(k):
+        return (k is None, k or "")
+
+    buckets = {}
+    for k in sorted(set(current["buckets"]) | set(compare["buckets"])):
+        c, p = current["buckets"].get(k, zero), compare["buckets"].get(k, zero)
+        buckets[k] = _delta_triple(c, p, c["n"], p["n"])
+    cur_rows = {(r["bucket"], r["category"]): r for r in current["rows"]}
+    cmp_rows = {(r["bucket"], r["category"]): r for r in compare["rows"]}
+    rows = []
+    for key in sorted(set(cur_rows) | set(cmp_rows), key=lambda bc: (_order(bc[0]), _order(bc[1]))):
+        c, p = cur_rows.get(key, zero), cmp_rows.get(key, zero)
+        rows.append({"bucket": key[0], "category": key[1], **_delta_triple(c, p, c["n"], p["n"])})
+    return {"spending": total, "buckets": buckets, "rows": rows}
 
 
 # ---------- plan baseline ----------
@@ -756,6 +979,18 @@ def card_rollup_running(txn_rows: list[dict], accounts: list[dict], month: str) 
         running_pending = full_acct.get("pending", 0.0)
         cumulative_paid = full_acct.get("paid", 0.0)
 
+        # byBucketPending / uncategorizedPending (2026-10-29): what is pending on this card per bucket, so a bucket filter on the
+        # ledger can show a bucket's Pending the way byBucketOwed gives its Owed. `byBucket` of the full rollup includes the
+        # pending rows and the settled one does not, so the difference is exactly the pending part (cent-exact).
+        # INV-6: Σ byBucketPending + uncategorizedPending == runningPending.
+        full_by  = full_acct.get("byBucket", {})
+        by_bucket_pending = {}
+        for b in set(full_by) | set(settled_by):
+            c = round(full_by.get(b, 0.0) * 100) - round(settled_by.get(b, 0.0) * 100)
+            if c:
+                by_bucket_pending[b] = _d(c)
+        uncategorized_pending = _d(round(full_acct.get("uncategorized", 0.0) * 100) - round(settled_acct.get("uncategorized", 0.0) * 100))
+
         # runningTotal: Σ byBucketOwed + uncategorizedOwed = settled_full payNow
         # (cent-exact because card_rollup accumulates in integer cents → _d() once per field)
         running_total = settled_acct.get("payNow", 0.0)
@@ -773,6 +1008,8 @@ def card_rollup_running(txn_rows: list[dict], accounts: list[dict], month: str) 
             "byBucketOwed":            by_bucket_owed,
             "uncategorizedOwed":       uncategorized_owed,
             "runningPending":          running_pending,
+            "byBucketPending":         by_bucket_pending,
+            "uncategorizedPending":    uncategorized_pending,
             "cumulativePaid":          cumulative_paid,
             "runningTotal":            running_total,
             "runningRemaining":        _d(remaining_c),

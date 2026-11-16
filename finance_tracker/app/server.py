@@ -2727,6 +2727,9 @@ class SchedulePatchModel(BaseModel):
 class ConfirmOccurrenceModel(BaseModel):
     on: str                                                   # the occurrence date
     amount: float | None = Field(None, ge=0)                  # None = the schedule's own amount
+    # Partner's share of THIS posting only (dollars, like POST /transactions). None = derive it
+    # from the schedule as before. Ignored by /skip, which shares this model.
+    partner_owed: float | None = Field(None, alias="partnerOwed")
     model_config = {"populate_by_name": True}
 
 
@@ -2957,7 +2960,8 @@ def confirm_occurrence_endpoint(schedule_id: int, m: ConfirmOccurrenceModel,
         try:
             return tracking_store.confirm_occurrence(
                 c, scope, schedule_id, m.on,
-                amount_cents=None if m.amount is None else _cents(m.amount))
+                amount_cents=None if m.amount is None else _cents(m.amount),
+                partner_owed_cents=None if m.partner_owed is None else _cents(m.partner_owed))
         except ValueError as e:
             raise HTTPException(status_code=422, detail=str(e))
 
@@ -3160,7 +3164,7 @@ def plan_vs_actual_endpoint(month: str, tol: float = 0.05, request: Request = No
 
 
 _METRICS_MAX_MONTHS = 36
-_MONTH_RE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
+_MONTH_RE = re.compile(r"\d{4}-(0[1-9]|1[0-2])")
 
 
 def _month_span(start: str, end: str) -> list[str]:
@@ -3189,7 +3193,7 @@ def metrics_endpoint(from_: str | None = Query(None, alias="from"), to: str | No
     end = today[:7] if to is None else to
     start = end if from_ is None else from_
     for label, value in (("from", start), ("to", end)):
-        if not _MONTH_RE.match(value):
+        if not _MONTH_RE.fullmatch(value):
             raise HTTPException(status_code=422, detail=f"{label} must be YYYY-MM, got {value!r}")
     if start > end:
         raise HTTPException(status_code=422, detail="from must not be after to")
@@ -3200,6 +3204,42 @@ def metrics_endpoint(from_: str | None = Query(None, alias="from"), to: str | No
     scope = resolve_user(request)["scopeId"]
     with closing(tracking_store.connect()) as c:
         return tracking_store.spending_metrics(c, scope, months, today)
+
+
+_REPORT_MIN_YEAR, _REPORT_MAX_YEAR = 1900, 2100
+
+
+def _report_month_or_422(label: str, value: str) -> str:
+    if not _MONTH_RE.fullmatch(value) or not _REPORT_MIN_YEAR <= int(value[:4]) <= _REPORT_MAX_YEAR:
+        raise HTTPException(status_code=422, detail=f"{label} must be YYYY-MM, got {value!r}")
+    return value
+
+
+@app.get("/api/tracking/report")
+def report_endpoint(period: str = "month", anchor: str | None = None, compare: str = "prior",
+                    basis: str = "whole", request: Request = None) -> dict:
+    """Spending report for a period with a comparison (metrics R2). READ-ONLY, same posture and the
+    same scoping (`scopeId`) as `/api/tracking/metrics`; every amount is integer cents.
+
+    `period` month | year | ytd; `anchor` 'YYYY-MM' (default: the current month); `compare`
+    prior | yoy | none | 'YYYY-MM'; `basis` whole | sameDays (sameDays needs period=month). Anything
+    else is 422. Figures are `tracking.spending_from_rows` summed over whole months, so a period
+    equals the sum of its months. See docs/API.md for the response and `tracking_store.spending_report`
+    for when `deltas` is withheld and why (`reason`)."""
+    today = _today_or(None)
+    if period not in tracking.REPORT_PERIODS:
+        raise HTTPException(status_code=422, detail=f"period must be one of {list(tracking.REPORT_PERIODS)}")
+    if basis not in tracking.REPORT_BASES:
+        raise HTTPException(status_code=422, detail=f"basis must be one of {list(tracking.REPORT_BASES)}")
+    anchor = _report_month_or_422("anchor", today[:7] if anchor is None else anchor)
+    if compare not in tracking.REPORT_COMPARES:
+        _report_month_or_422("compare", compare)
+    if basis == "sameDays" and period != "month":
+        raise HTTPException(status_code=422, detail="basis=sameDays applies to period=month only")
+    scope = resolve_user(request)["scopeId"]
+    with closing(tracking_store.connect()) as c:
+        return tracking_store.spending_report(c, scope, period=period, anchor=anchor, compare=compare,
+                                              basis=basis, today=today)
 
 
 # ----- scenarios (TODO-219, DEC-017): what-if comp + catch-up + revertible activation -----

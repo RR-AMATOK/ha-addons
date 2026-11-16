@@ -3355,6 +3355,98 @@ def spending_metrics(conn, user_id, months: list[str], today: str) -> dict:
     }
 
 
+def last_txn_on(conn, user_id) -> str | None:
+    """Date of the user's latest transaction of any kind or source (may be a schedule post or
+    dated ahead). A coverage bound for the report, NOT a freshness signal: that is `asOf`."""
+    row = conn.execute("SELECT MAX(posted_on) AS d FROM txn WHERE user_id = ?", (user_id,)).fetchone()
+    return row["d"]
+
+
+def spending_report(conn, user_id, *, period: str, anchor: str, compare: str, basis: str, today: str) -> dict:
+    """The `/api/tracking/report` payload. READ-ONLY; see docs/API.md for the contract.
+
+    Every figure is built from `_month_txn_rows` through `tracking.report_month_figures`
+    (`spending_from_rows`), one month at a time, and summed; nothing here defines spending.
+    Gates, in the order they are checked (the first that applies is the `reason`):
+      beforeTracking  the compare window starts before the first transaction (any basis)
+      comparePartial  same-days only: the compare month's cut window is not `complete`
+      thinLogging     same-days only: the current window is part-logged AND has fewer than
+                      SAME_DAYS_MIN_HUMAN_DAYS days on which a person logged spending, or there
+                      is no person-typed row in the anchor month to cut at
+      fundFold        same-days only: either month carries synthetic sinking-fund rows
+    """
+    first_txn = first_txn_on(conn, user_id)
+    as_of = latest_human_spend_on(conn, user_id, min(tracking.month_end(anchor), today))
+    rows_cache: dict[str, list[dict]] = {}
+    fig_cache: dict[tuple, dict] = {}
+
+    def figures(month: str, cut_day: int | None = None) -> dict:
+        key = (month, cut_day)
+        if key not in fig_cache:
+            if month not in rows_cache:
+                rows_cache[month] = _month_txn_rows(conn, user_id, month)
+            fig_cache[key] = tracking.report_month_figures(rows_cache[month], month, today, first_txn, cut_day)
+        return fig_cache[key]
+
+    def window(anchor_month: str, cut_day: int | None = None) -> dict:
+        months = tracking.report_months(period, anchor_month)
+        figs = [figures(m, cut_day) for m in months]
+        return tracking.build_window(figs, window_from=f"{months[0]}-01", window_to=figs[-1]["end"],
+                                     first_txn_on=first_txn)
+
+    cut_day = None
+    if basis == "sameDays" and as_of and as_of[:7] == anchor:
+        cut_day = int(as_of[8:])
+    current = window(anchor, cut_day)
+    sd_nocut = basis == "sameDays" and cut_day is None
+
+    cmp_anchor = tracking.compare_anchor(period, anchor, compare)
+    cmp_w = None
+    deltas = None
+    reason = None
+    if cmp_anchor is not None:
+        cmp_start = f"{tracking.report_months(period, cmp_anchor)[0]}-01"
+        if first_txn is None or cmp_start < first_txn:
+            reason = "beforeTracking"
+        elif sd_nocut:
+            reason = "thinLogging"
+        else:
+            cmp_w = window(cmp_anchor, cut_day)
+            if basis == "sameDays":
+                if cmp_w["partial"]:
+                    reason = "comparePartial"
+                elif current["partial"] and current["humanDays"] < tracking.SAME_DAYS_MIN_HUMAN_DAYS:
+                    reason = "thinLogging"
+                elif figures(anchor, cut_day)["hasFold"] or figures(cmp_anchor, cut_day)["hasFold"]:
+                    reason = "fundFold"
+                    cmp_w = None
+            if reason is None:
+                deltas = tracking.window_deltas(current, cmp_w)
+
+    series_months = [tracking.shift_month(anchor, -i) for i in range(tracking.SERIES_MAX_MONTHS - 1, -1, -1)]
+    first_month = first_txn[:7] if first_txn else None
+    series = []
+    for m in series_months:
+        if first_month is None or m < first_month:
+            continue
+        f = figures(m)
+        series.append({"month": m, "spending": f["spending"]["value"], "coverage": f["coverage"],
+                       "humanDays": f["humanDays"]})
+
+    return {
+        "definition": tracking.SPENDING_DEFINITION,
+        "today": today,
+        "asOf": as_of,
+        "coverage": {"firstTxnOn": first_txn, "lastTxnOn": last_txn_on(conn, user_id)},
+        "current": current,
+        "compare": cmp_w,
+        "compareAvailable": deltas is not None,
+        "reason": reason,
+        "deltas": deltas,
+        "series": series,
+    }
+
+
 def suggestions(conn, user_id) -> dict:
     """Drives quick-add autocomplete + payee memory. `payees`: for each description seen,
     the most-frequent {bucket, category} the user chose (→ overridable auto-fill).
@@ -5166,8 +5258,14 @@ def _apply_schedule_tags(conn, txn_id: int, schedule_id: int) -> bool:
     return True
 
 
-def _post_occurrence(conn, user_id, row, occurrence_on: str, amount_cents: int, status: str) -> list[int]:
+def _post_occurrence(conn, user_id, row, occurrence_on: str, amount_cents: int, status: str,
+                     partner_owed_cents: int | None = None) -> list[int]:
     """Write the transaction(s) for one occurrence and link the occurrence to them.
+
+    `partner_owed_cents`, when given, is the partner's share for THIS posting only and replaces
+    what `_schedule_partner_owed_cents` would compute; None (every auto-post and every caller that
+    does not say) keeps the schedule-derived share. Validation is the caller's job (see
+    `confirm_occurrence`); the schedule row itself is never touched either way.
 
     Raw inserts and a single commit, mirroring `record_card_payment` — a transfer's two legs
     must land together or not at all, and `create_txn` commits per call.
@@ -5211,7 +5309,8 @@ def _post_occurrence(conn, user_id, row, occurrence_on: str, amount_cents: int, 
         ids.append(_insert(row["to_account_id"], "in", True, None, ext + ":2"))
     else:
         tg = None
-        owed = _schedule_partner_owed_cents(conn, user_id, row, int(amount_cents))
+        owed = (_schedule_partner_owed_cents(conn, user_id, row, int(amount_cents))
+                if partner_owed_cents is None else int(partner_owed_cents))
         ids.append(_insert(row["account_id"], row["direction"], False, row["bucket"], ext))
         # THE POSTING RULE. A schedule that carries its own tags applies EXACTLY those and
         # nothing else -- the payee preset is not consulted, so the owner can see and edit every
@@ -5303,11 +5402,16 @@ def due_occurrences(conn, user_id, today: str, catchup_days=None) -> list[dict]:
     return out
 
 
-def confirm_occurrence(conn, user_id, schedule_id, occurrence_on: str, amount_cents=None) -> dict:
+def confirm_occurrence(conn, user_id, schedule_id, occurrence_on: str, amount_cents=None,
+                       partner_owed_cents=None) -> dict:
     """Post one occurrence now, at a possibly-corrected amount. This is the one-tap path out
     of the due tray, and the amount the user leaves in the field is the amount that lands —
     a confirmed transaction is `settled`, not `pending`, because the user is asserting it
-    happened."""
+    happened.
+
+    `partner_owed_cents` (optional) is the partner's share of THIS posting, checked against the
+    amount actually posted (after any override) exactly as `create_txn` checks it. It never
+    alters the schedule. Omitted, the share is derived from the schedule as before."""
     row = _schedule_row(conn, user_id, schedule_id)
     if row is None:
         raise ValueError("schedule not found")
@@ -5318,7 +5422,13 @@ def confirm_occurrence(conn, user_id, schedule_id, occurrence_on: str, amount_ce
     amount = row["amount_cents"] if amount_cents is None else int(amount_cents)
     if amount < 0:
         raise ValueError("amount_cents must be >= 0")
-    ids = _post_occurrence(conn, user_id, row, occurrence_on, amount, "settled")
+    if partner_owed_cents is not None:
+        if not (0 <= int(partner_owed_cents) <= amount):
+            raise ValueError("partner_owed_cents must be between 0 and the amount")
+        if row["direction"] == "transfer" and int(partner_owed_cents) > 0:
+            raise ValueError("a transfer moves your own money; nobody owes a share of it")
+    ids = _post_occurrence(conn, user_id, row, occurrence_on, amount, "settled",
+                           partner_owed_cents=partner_owed_cents)
     return {"scheduleId": schedule_id, "on": occurrence_on, "txnIds": ids}
 
 

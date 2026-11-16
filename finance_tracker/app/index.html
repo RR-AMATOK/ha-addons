@@ -422,6 +422,20 @@
      tinted rather than boxed: they are the same money as the row above, shown in parts, and a
      border would read as a separate group. */
   .bgb-inv-roll td { border-top: 1px solid var(--line); }
+  /* TODO-293 household lens */
+  .hh-lens-wrap { margin-bottom: 8px; display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .hh-lens-wrap:empty { display:none; }
+  .hh-lens-wrap .chip { min-height: 36px; }
+  /* The help you give, and your investing total with it (docs/household-invest-total-design.md). */
+  .hh-inv-help td { color: var(--muted); }
+  .hh-inv-total .bgb-inv-src { font-weight: var(--fw-normal); }   /* tr.total bolds the whole row */
+  @media (max-width: 480px) {
+    .hh-inv-help .bgb-inv-src, .hh-inv-total .bgb-inv-src { display: block; }
+  }
+  .hh-help-tr > td { background:color-mix(in srgb, var(--accent) 5%, transparent); }
+  .hh-grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap:10px 14px; }
+  .hh-grid label { display:flex; flex-direction:column; gap:4px; font-size:var(--fs-sm); color:var(--muted); }
+  .hh-grid input, .hh-grid select { width:100%; min-height:40px; }
   .bgb-inv-sub td { color: var(--muted); }
   .bgb-inv-kid { padding-left: 14px; display: inline-block; }
   .bgb-inv-src { font-size: var(--fs-xs); color: var(--muted); }
@@ -1604,6 +1618,42 @@
   #jc_card .jc-wait > select { width:100%; min-width:0; }
   .jc-elig { grid-column:1 / -1; }
 
+  /* THE JOB CHANGE SWITCH (docs/job-change-switch-design.md). Whether the Budget runs on this card.
+     A switch, not a checkbox: the change is immediate, and the phone rule that scales every
+     checkbox 1.7x would distort it. Off grays the BODY with ink only, never opacity, so the text
+     stays readable (4.72:1 and up in both themes); the strip above it never grays, because the
+     card must never look dead without a visible control saying why. */
+  .jc-use { display:grid; grid-template-columns:auto minmax(0,1fr); column-gap:var(--space-3);
+    align-items:start; padding:var(--space-1) 0 var(--space-3); margin:0 0 var(--space-3);
+    border-bottom:1px solid var(--line); }
+  .jc-use[hidden], .jc-use-wi[hidden] { display:none; }
+  .jc-use-lbl { display:block; font-size:var(--fs-base); font-weight:var(--fw-semibold);
+    line-height:24px; color:var(--text); cursor:pointer; }
+  .jc-use-state { margin:2px 0 0; font-size:var(--fs-sm); line-height:var(--lh-base); color:var(--text); }
+  .jc-use-wi { margin:var(--space-1) 0 0; font-size:var(--fs-xs); color:var(--muted); }
+  .jc-switch { position:relative; width:40px; height:24px; padding:0; border-radius:999px;
+    border:1px solid var(--muted); background:var(--chip); }
+  .jc-switch::after { content:''; position:absolute; top:3px; left:3px; width:16px; height:16px;
+    border-radius:50%; background:var(--muted); transition:transform .12s ease-out; }
+  .jc-switch[aria-checked="true"] { background:var(--selected-bg); border-color:var(--selected-bg); }
+  .jc-switch[aria-checked="true"]::after { transform:translateX(16px); background:var(--selected-ink); }
+  .jc-switch:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  @media (prefers-reduced-motion: reduce) { .jc-switch::after { transition:none; } }
+  .jc-body { border:0; margin:0; padding:0; min-inline-size:0; min-width:0; }
+  #jc_card.is-off .jc-body, #jc_card.is-off .jc-body * { color:var(--muted); }
+  #jc_card.is-off .jc-body .input-pair,
+  #jc_card.is-off .jc-body select { background:var(--field-locked); box-shadow:none; }
+  #jc_card.is-off .jc-body .input-pair .unit { background:var(--field-locked); border-left-color:transparent; }
+  #jc_card.is-off .jc-body :disabled { cursor:not-allowed; }
+  /* A disabled button.primary is otherwise painted exactly like an enabled one. Card-local on
+     purpose: fixing it app-wide is a separate change. */
+  #jc_card button.primary:disabled { background:var(--chip); color:var(--muted);
+    border-color:var(--line); cursor:not-allowed; }
+  @media (max-width:480px) {
+    .jc-use { min-height:44px; }
+    .jc-switch::before { content:''; position:absolute; inset:-10px -4px; }
+  }
+
 
   /* Each bucket's section heading carries its own verdict. The tiles at the top say the same
      thing, but they scroll away — and by the time you are typing in the HSA section they are
@@ -1854,6 +1904,11 @@
              text-transform:none; letter-spacing:normal; }
   section.card > h2:has(.sec-val), details > summary:has(.sec-val) { display:flex; align-items:baseline; }
   @media (max-width: 480px) { .tab-index { padding-left:var(--space-3); padding-right:var(--space-3); } }
+  /* The strip's entries were ~22px tall (11px text, 3px padding): a navigation row that is only ever
+     touched on a phone. 44px there; unchanged on desktop, where it is pointer-sized by design. */
+  @media (max-width: 480px) { .tix { display:inline-flex; align-items:center; min-height:44px; padding:0 var(--space-3); } }
+  /* Actuals only: separates the two screens from the jump links that follow them. */
+  .tix-sep { flex:none; align-self:stretch; width:1px; margin:2px var(--space-1); background:var(--line); }
   #ov_out a { color:var(--accent); text-decoration:none; }
   #ov_out a:hover { text-decoration:underline; }
   /* These nine `data-go=` links ARE the Overview's primary navigation and had no focus
@@ -2495,6 +2550,137 @@
   .sf-chip.has-reserve { color:var(--good); border:1px solid var(--good); }
   .sf-chip.is-empty { color:var(--muted); border:1px solid var(--line); }
 
+  /* ---- Actuals > Reports (metrics R2, slice 1). Tokens only: the verdict sits on --panel-2 like every
+     other tile, the selected chip/tab use the one selected-state pair, and the change column is neutral
+     ink (never --good/--bad): spending more is not a failure and spending less is not a win. ---- */
+  .rp-controls { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-3) var(--space-5); margin:0 0 var(--space-4); }
+  .rp-controls .ac-subtabs { margin:0; flex:none; }
+  .rp-step { display:inline-flex; align-items:center; gap:var(--space-2); }
+  .rp-label { min-width:150px; text-align:center; font-size:var(--fs-lg); font-weight:var(--fw-semibold); font-variant-numeric:tabular-nums; }
+  .rp-step .tab-btn { min-width:40px; min-height:40px; padding:0 var(--space-3); }
+  .rp-step .seed-btn { margin-left:0; min-height:40px; }
+  .rp-step [aria-disabled="true"] { opacity:.4; cursor:default; }
+  .rp-cmp { display:inline-flex; flex-wrap:wrap; gap:6px; }
+  .rp-cmp .chip { min-height:36px; padding:4px 12px; font:inherit; font-size:var(--fs-sm); }
+  .rp-cmp .chip[aria-pressed="true"] { background:var(--selected-bg); color:var(--selected-ink); border-color:var(--selected-bg); font-weight:var(--fw-semibold); }
+  .rp-cmpnote { flex-basis:100%; margin:0; }
+  #rp_body[aria-busy="true"] { opacity:.55; }
+  .rp-verdict { background:var(--panel-2); border:1px solid var(--line); border-radius:var(--radius-md); padding:var(--space-4); margin:0 0 var(--space-4); }
+  .rp-sentence { margin:0; font-size:var(--fs-xl); font-weight:var(--fw-semibold); line-height:1.3; max-width:60ch; }
+  .rp-sub { margin:var(--space-2) 0 0; font-size:var(--fs-sm); color:var(--muted); line-height:var(--lh-base); max-width:780px; }
+  .rp-sub:empty { display:none; }
+  .rp-verdict .sf-pace { margin-top:var(--space-2); }
+  .rp-verdict .warn-box { margin:0 0 var(--space-3); }
+  .rp-verdict .seed-btn { margin-left:0; min-height:40px; }
+  .rp-tablewrap { overflow-x:auto; }
+  #rp_buckets { margin-top:0; }
+  #rp_buckets th, #rp_buckets td { vertical-align:middle; }
+  #rp_buckets tbody th, #rp_buckets tfoot th { text-transform:none; letter-spacing:normal; font-size:var(--fs-md); font-weight:var(--fw-normal); color:var(--text); text-align:left; }
+  .rp-bk-btn { appearance:none; display:inline-flex; align-items:center; gap:var(--space-2); min-height:40px; margin:0; padding:0; background:none; border:0; border-radius:var(--radius-sm); color:var(--text); font:inherit; text-align:left; cursor:pointer; }
+  .rp-bk-btn::before { content:'\25B8'; color:var(--muted); font-size:var(--fs-xs); width:1em; }
+  .rp-bk-btn[aria-expanded="true"]::before { content:'\25BE'; }
+  .rp-bar { display:block; max-width:160px; height:4px; margin:0 0 var(--space-1) calc(1em + var(--space-2)); border-radius:2px; background:var(--line); overflow:hidden; }
+  .rp-bar > i { display:block; height:100%; border-radius:2px; }
+  .rp-cat th, .rp-cat td { font-size:var(--fs-sm); color:var(--muted); }
+  #rp_buckets .rp-cat th { color:var(--muted); padding-left:calc(1em + var(--space-3)); }
+  .rp-chg { white-space:nowrap; }
+  .rp-from { display:none; }
+  #rp_total th, #rp_total td { border-top:2px solid var(--line); font-weight:var(--fw-semibold); }
+  #rp_total th { font-size:var(--fs-base); }
+  .rp-aside th, .rp-aside td { color:var(--muted); font-size:var(--fs-sm); }
+  #rp_buckets .rp-aside th { color:var(--muted); font-size:var(--fs-sm); }
+  #rp_buckets.rp-nocmp .rp-c-cmp, #rp_buckets.rp-nocmp .rp-c-chg, #rp_buckets.rp-nocmp .rp-c-pct { display:none; }
+  .rp-foot { margin:var(--space-4) 0 0; }
+
+  /* ---- Reports slice 2: the 12-month chart. HTML/CSS only (no SVG text, no library: the app ships offline).
+     ONE series. Fill says how completely the month was logged (solid = complete, 2px hollow outline = partial,
+     a short dash on the baseline = not logged); ink says which month you are looking at (--muted vs --text).
+     Never accent for selection (--muted vs --accent is 1.3:1 dark / 1.1:1 shiro-full) and never bucket colours
+     (Need vs Want is 1.08:1 in shiro-full). The bar and its month label take `color` from the button. ---- */
+  .rp-chartblock { margin:0 0 var(--space-4); }
+  .rp-charthead { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:var(--space-1) var(--space-4); margin:0 0 var(--space-2); }
+  .rp-cap, .rp-readout { margin:0; font-size:var(--fs-sm); color:var(--muted); }
+  .rp-readout { color:var(--text); font-variant-numeric:tabular-nums; }
+  .rp-readout:empty { display:none; }
+  .rp-chart { --rp-h:200px; --rp-head:6px; --rp-lab:24px; --rp-gap:2px; position:relative; display:grid; grid-template-columns:repeat(12, minmax(0,1fr)); gap:var(--rp-gap); height:var(--rp-h); }
+  /* Under a year of history: one column per tracked month, up to 72px wide, left-aligned. No empty columns. */
+  .rp-chart.is-short { grid-template-columns:repeat(var(--rp-n), minmax(0,72px)); max-width:calc(var(--rp-n) * 72px + (var(--rp-n) - 1) * var(--rp-gap)); }
+  .rp-overlay { position:absolute; left:0; right:0; top:var(--rp-head); bottom:var(--rp-lab); pointer-events:none; }
+  .rp-base { position:absolute; left:0; right:0; height:1px; background:var(--line); }
+  .rp-avg { position:absolute; left:0; right:0; height:0; border-top:1px dashed var(--text); }
+  .rp-col { appearance:none; position:relative; grid-row:1; display:grid; grid-template-rows:var(--rp-head) minmax(0,1fr) var(--rp-lab); min-width:0; height:100%; margin:0; padding:0; background:none; border:0; border-radius:var(--radius-sm); color:var(--muted); font:inherit; cursor:pointer; }
+  .rp-col[aria-pressed="true"] { color:var(--text); }
+  .rp-col:hover { background:var(--chip); }
+  .rp-track { position:relative; grid-row:2; }
+  .rp-cbar { position:absolute; left:0; right:0; margin:0 auto; width:64%; max-width:40px; min-height:2px; box-sizing:border-box; background:currentColor; border-radius:2px 2px 0 0; }
+  .rp-cbar.is-neg { border-radius:0 0 2px 2px; }
+  .rp-col[data-coverage="partial"] .rp-cbar { background:transparent; border:2px solid currentColor; }
+  .rp-dash { position:absolute; left:0; right:0; margin:0 auto; width:50%; max-width:20px; height:2px; background:currentColor; border-radius:1px; }
+  .rp-mlab { grid-row:3; align-self:end; text-align:center; font-size:var(--fs-xs); line-height:var(--rp-lab); font-variant-numeric:tabular-nums; }
+  .rp-col[aria-pressed="true"] .rp-mlab { font-weight:var(--fw-bold); }
+  .rp-m1 { display:none; }
+  .rp-legend { display:flex; flex-wrap:wrap; gap:var(--space-1) var(--space-4); margin:var(--space-2) 0 0; padding:0; list-style:none; font-size:var(--fs-xs); color:var(--muted); }
+  .rp-legend li { display:inline-flex; align-items:center; gap:6px; }
+  .rp-sw { display:inline-block; box-sizing:border-box; width:12px; height:12px; border-radius:2px; background:var(--muted); }
+  .rp-sw.is-partial { background:transparent; border:2px solid var(--muted); }
+  .rp-sw.is-none { height:2px; background:var(--muted); }
+  .rp-sw.is-avg { height:0; width:18px; border-radius:0; background:none; border-top:1px dashed var(--text); }
+  #rp_months { margin-top:var(--space-3); }
+  #rp_months > summary { min-height:40px; display:flex; align-items:center; }
+  #rp_months .rp-tablewrap { padding:var(--space-2) var(--space-3) var(--space-3); }
+  #rp_months table { margin-top:0; }
+  #rp_months tbody th { text-transform:none; letter-spacing:normal; font-size:var(--fs-md); font-weight:var(--fw-normal); color:var(--text); text-align:left; }
+  #rp_months tr[aria-current="true"] th, #rp_months tr[aria-current="true"] td { font-weight:var(--fw-bold); }
+
+  /* ---- Reports slice 2: What moved. Neutral ink and a glyph + word, never --good/--bad (spending more is
+     not a failure, spending less is not a win). Each row jumps to its category in the table above. ---- */
+  .rp-moved { margin:var(--space-4) 0 0; }
+  .rp-moved h3 { margin:0; font-size:var(--fs-lg); font-weight:var(--fw-semibold); }
+  .rp-moved-sub { margin:var(--space-1) 0 var(--space-3); }
+  .rp-moved-cols { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--space-4); }
+  .rp-moved h4 { margin:0 0 var(--space-1); font-size:var(--fs-sm); font-weight:var(--fw-semibold); color:var(--muted); }
+  .rp-moved ul { margin:0; padding:0; list-style:none; }
+  .rp-moved li + li { border-top:1px solid var(--line); }
+  .rp-mv { appearance:none; display:flex; align-items:baseline; justify-content:space-between; gap:var(--space-3); width:100%; min-height:40px; margin:0; padding:var(--space-2) var(--space-1); background:none; border:0; border-radius:var(--radius-sm); color:var(--text); font:inherit; font-size:var(--fs-md); text-align:left; cursor:pointer; }
+  .rp-mv:hover { background:var(--chip); }
+  .rp-mv-b { color:var(--muted); }
+  .rp-mv-chg { flex:none; text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .rp-mv-n { color:var(--muted); font-size:var(--fs-xs); }
+  .rp-moved-none { margin:0; color:var(--muted); font-size:var(--fs-md); }
+  #rp_buckets .rp-cat { transition:background-color .9s ease-out; }
+  #rp_buckets .rp-cat.rp-hit { background:var(--chip); transition:none; }
+  @media (prefers-reduced-motion: reduce) { #rp_buckets .rp-cat { transition:none; } }
+  @media (min-width: 901px) { .rp-moved-cols { grid-template-columns:repeat(2, minmax(0,1fr)); gap:var(--space-5); } }
+  @media (max-width: 480px) {
+    .rp-chart { --rp-h:140px; --rp-gap:1px; }
+    .rp-m3 { display:none; }
+    .rp-m1 { display:inline; }
+  }
+
+  /* Touch targets: 44px up to a tablet's width, not only on a phone. */
+  @media (max-width: 900px) {
+    .rp-step .tab-btn { min-width:44px; min-height:44px; }
+    .rp-step .seed-btn, .rp-verdict .seed-btn { min-height:44px; }
+    .rp-cmp .chip { min-height:44px; }
+    .rp-bk-btn { min-height:44px; }
+    .rp-mv, #rp_months > summary { min-height:44px; }
+  }
+  /* Twelve columns each keep a 24px hit area down to 320px only if the chart may use the card's whole width:
+     the card goes edge to edge (no side borders) and the chart takes back the card's own side padding. */
+  @media (max-width: 380px) {
+    #ac_rep_card.rp-card { margin-left:calc(-1 * var(--space-3)); margin-right:calc(-1 * var(--space-3)); border-left:0; border-right:0; border-radius:0; }
+    .rp-chart:not(.is-short) { margin-left:calc(-1 * var(--space-3)); margin-right:calc(-1 * var(--space-3)); }   /* eleven months or fewer still clear 24px inside the padding */
+  }
+  @media (max-width: 480px) {
+    .rp-controls { gap:var(--space-2) var(--space-3); }
+    .rp-step { width:100%; }
+    .rp-label { flex:1 1 auto; min-width:0; }
+    .rp-sentence { font-size:var(--fs-lg); }
+    #rp_buckets .rp-c-cmp, #rp_buckets .rp-c-pct { display:none; }
+    .rp-from { display:block; color:var(--muted); font-size:var(--fs-xs); }
+    #rp_buckets th, #rp_buckets td { padding-left:var(--space-1); padding-right:var(--space-1); }
+  }
+
   /* Phone-first responsive pass (P0) — presentation-only, color-free (grid/flex/width/
      padding/min-height), so both dark and shiro-full inherit identically. Additive only:
      everything here lives inside a max-width/max-height query, so >480px-wide viewports
@@ -2997,6 +3183,7 @@
         <label class="mini" style="display:flex;align-items:center;gap:6px;cursor:pointer"><input id="nw_real" type="checkbox"> Show in today's dollars</label>
         <label class="nw-field" style="flex-direction:row;align-items:center;gap:6px">Inflation<span class="input-pair"><input id="nw_infl" type="number" step="0.5" value="3"/><span class="unit">%</span></span></label>
       </div>
+      <div id="nw_hh_lens" class="hh-lens-wrap" style="margin-top:10px"></div>
       <div id="nw_chart" style="margin-top:14px" class="mini">Enter your current net worth to forecast.</div>
     </section>
   </div>
@@ -3030,6 +3217,7 @@
     <!-- 3. Assumptions block -->
     <section class="card" id="fire_assumptions_card" style="margin-bottom:14px">
       <h2>Assumptions</h2>
+      <div id="fire_hh_lens" class="hh-lens-wrap"></div>
       <div id="fire-resolved" style="font-size:var(--fs-md);margin-bottom:10px;line-height:1.5;color:var(--muted)">Open the Tax and Budget tabs to seed values.</div>
       <details id="fire-assumptions-details">
         <summary style="cursor:pointer;color:var(--accent);font-size:var(--fs-sm);user-select:none">Edit assumptions</summary>
@@ -3649,6 +3837,23 @@
     </section>
     <section class="card" id="jc_card">
       <h2>Changing jobs mid-year</h2>
+      <!-- Whether the Budget runs on this job change. Hidden until there is an applied change to
+           switch off. Sits above everything else because the card is long and Apply is far down:
+           the owner has to find the switch without scrolling past the thing it governs. -->
+      <div class="jc-use" id="jc_use" hidden>
+        <button type="button" class="jc-switch" id="jc_use_switch" role="switch"
+                aria-checked="true" aria-describedby="jc_use_state"></button>
+        <div class="jc-use-text">
+          <label class="jc-use-lbl" for="jc_use_switch">Use this job change in my budget</label>
+          <p class="jc-use-state" id="jc_use_state" aria-live="polite"></p>
+          <p class="jc-use-wi" id="jc_use_wi" hidden><span class="wi-banner-icon" aria-hidden="true">&#9670;</span>
+            <span id="jc_use_wi_txt"></span></p>
+        </div>
+      </div>
+      <!-- A fieldset so that switching off disables every control at once and each one's own
+           disabled state (Apply when the form is incomplete) comes back untouched on switch-on.
+           role=none: it is a layout wrapper here, not a group a screen reader should announce. -->
+      <fieldset class="jc-body" id="jc_body" role="none">
       <p class="mini measure">Your annual limits do not reset when you change employer — what you already
         deferred eats the new job's room — but the <b>§415(c)</b> total-additions cap does reset, because it
         follows the employer rather than you. Add the wait before you can contribute again and the question
@@ -3657,7 +3862,10 @@
 
       <!-- Verdict first: after a gap the cap is often not reachable, and that is the finding. -->
       <!-- role=status: this block is replaced wholesale on every keystroke and IS the answer.
-           Same treatment as #toast, which the app already announces politely. -->
+           Same treatment as #toast, which the app already announces politely. The role is DROPPED
+           while the job change is switched off (bgbJobChangeSync): role=status is a live region on
+           its own and not every screen reader honors an explicit aria-live=off over it, and the
+           verdicts of a switched-off card are not a status anyway. -->
       <div id="jc_verdicts" class="tiles" role="status" aria-live="polite" style="margin:12px 0"></div>
 
       <!-- Organised by BUCKET, not by phase. Each of 401(k) / HSA / Roth IRA has its own limit,
@@ -3787,8 +3995,9 @@
 
       <div style="margin-top:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
         <button class="primary" id="jc_apply" type="button">Apply to my Tax inputs</button>
-        <span class="mini muted">Nothing changes until you press it.</span>
+        <span class="mini muted" id="jc_apply_note">Nothing changes until you press it.</span>
       </div>
+      </fieldset>
     </section>
   </div>
 </main>
@@ -3801,6 +4010,8 @@
 
       <div id="bgb_catsummary"><span class="mini muted">Edit your budget below to see the split.</span></div>
     </section>
+    <!-- TODO-293: the household lens (docs/household-lens-design.md). Rendered by hhRenderCard(). -->
+    <details class="card" style="margin-top:16px" id="bgb_household_card"><summary>Household <span class="mini" style="font-weight:var(--fw-normal)">(a bill you help with, and what your partner invests, without merging finances)</span></summary><div class="body" id="hh_body"></div></details>
     <!-- House affordability (TODO-225, DEC-019) -->
     <details class="card" style="margin-top:16px" id="bgb_targets_card"><summary>Framework targets <span class="mini" style="font-weight:var(--fw-normal)">(50/30/20 etc. — just a guide)</span></summary><div class="body">
       <!-- The income base is a LENS on these targets, not an input to the plan: it changes what
@@ -3862,6 +4073,9 @@
   <div class="mini muted" id="bgb_base_hint" style="margin-top:6px"></div>
   <div class="mini muted" id="bgb_ru_note" style="margin:6px 0 0;display:none;line-height:1.5"></div>
 
+  <!-- Says WHY the base will not follow a Tax tab edit while an applied job change drives it, and
+       links to the switch. Shown only while the base really comes from the job change. -->
+  <p class="mini muted" id="bgb_jc_note" hidden>Your monthly base runs on your job change, so Tax tab edits won&rsquo;t move it. <a href="#" class="gl-act gl-act-primary" data-go="tax" data-go-to="jc_card">Open Job change</a></p>
   <div id="bgb_cu_row" class="mini" style="display:none;margin:10px 0;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--warn-tint)">
     <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin:0">
       <input id="bgb_cu_toggle" type="checkbox"/>
@@ -4420,8 +4634,9 @@
   </div>
 </main></div>
 <main class="tab-panel" id="tab-actuals" tabindex="-1" hidden>
-  <!-- Zone A: month context -->
-  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px">
+  <!-- Zone A: month context. `ac_monthbar` is what lets the Reports screen hide it (and Sync plan with
+       it): a section listed in no screen shows on every screen, and the bar is not a card. -->
+  <div id="ac_monthbar" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px">
     <button class="tab-btn" id="ac_prev" type="button" aria-label="previous month">‹</button>
     <span id="ac_monthlabel" style="font-size:var(--fs-lg);font-weight:var(--fw-semibold);min-width:140px;text-align:center">—</span>
     <button class="tab-btn" id="ac_next" type="button" aria-label="next month">›</button>
@@ -4724,6 +4939,58 @@
          container greyed out every transaction the app ever rendered here. The class now travels
          with the message it describes. -->
     <div id="ac_ledger" class="mini" style="overflow-x:auto"><span class="muted">No transactions logged yet.</span></div>
+  </section>
+
+  <!-- Reports (metrics R2, slice 1): the SECOND screen of Actuals. Reached from the strip under the tab
+       bar, shown alone with the month bar hidden, and driven by GET /api/tracking/report. Its own state
+       lives in memory (RP in the Actuals block) and never reads ACT.month: paging months here must not
+       move the month you are logging into. `hidden` until applyScreens() decides, so it cannot flash. -->
+  <section class="card rp-card" id="ac_rep_card" aria-labelledby="rp_h" hidden>
+    <h2 id="rp_h">Reports</h2>
+    <div class="rp-controls">
+      <div class="ac-subtabs rp-periods" role="tablist" aria-label="Report period">
+        <button type="button" role="tab" class="ac-subtab" id="rp_tab_month" data-rp-period="month" aria-selected="true" aria-controls="rp_body">Month</button>
+        <button type="button" role="tab" class="ac-subtab" id="rp_tab_year" data-rp-period="year" aria-selected="false" aria-controls="rp_body" tabindex="-1">Year</button>
+        <button type="button" role="tab" class="ac-subtab" id="rp_tab_ytd" data-rp-period="ytd" aria-selected="false" aria-controls="rp_body" tabindex="-1">Year to date</button>
+      </div>
+      <div class="rp-step" role="group" aria-label="Which period">
+        <button class="tab-btn" id="rp_prev" type="button" aria-label="Previous month">&lsaquo;</button>
+        <span id="rp_label" class="rp-label">&mdash;</span>
+        <button class="tab-btn" id="rp_next" type="button" aria-label="Next month">&rsaquo;</button>
+        <button class="seed-btn" id="rp_now" type="button" hidden>This month</button>
+      </div>
+      <div class="rp-cmp" role="group" aria-label="Compare with">
+        <button type="button" class="chip" data-rp-cmp="prior" aria-pressed="true">vs previous</button>
+        <button type="button" class="chip" data-rp-cmp="yoy" aria-pressed="false">vs last year</button>
+        <button type="button" class="chip" data-rp-cmp="none" aria-pressed="false">None</button>
+      </div>
+      <p class="mini muted rp-cmpnote" id="rp_cmpnote" hidden></p>
+    </div>
+    <div id="rp_body" role="tabpanel" aria-labelledby="rp_tab_month" aria-busy="false">
+      <div id="rp_verdict" class="rp-verdict" data-rp-state="loading" data-cents="">
+        <p class="rp-sentence" id="rp_sentence">Loading your spending&hellip;</p>
+        <p class="rp-sub" id="rp_sub"></p>
+      </div>
+      <!-- Slice 2: the 12-month chart and "What moved" mount in these two slots. An empty slot has no
+           height, so nothing is reserved while there is nothing to show (loading, error, no history). -->
+      <div id="rp_chart_slot"></div>
+      <div class="rp-tablewrap">
+        <table class="res-table" id="rp_buckets">
+          <caption class="sr-only">Spending by bucket for the chosen period</caption>
+          <thead><tr>
+            <th scope="col">Bucket</th>
+            <th scope="col" class="num rp-c-now">This period</th>
+            <th scope="col" class="num rp-c-cmp">Compared with</th>
+            <th scope="col" class="num rp-c-chg">Change</th>
+            <th scope="col" class="num rp-c-pct">%</th>
+          </tr></thead>
+          <tfoot id="rp_foot_rows"></tfoot>
+        </table>
+      </div>
+      <div id="rp_moved_slot"></div>
+    </div>
+    <p class="mini muted rp-foot" id="rp_footnote">One spending definition, as in Plan vs actual and Overview: your share; card payments and transfers excluded, refunds subtract, investing apart. Income comes later.</p>
+    <div id="rp_live" class="sr-only" role="status" aria-live="polite"></div>
   </section>
 </main>
 
@@ -5105,8 +5372,17 @@ const TAB_SCREENS = {
     // feed it are tagged. Decisions is now exactly the two once-in-years choices it claims to be.
   ],
   budget: [
-    { key: 'plan',  label: 'Plan',  sections: ['bgb_plan_card', 'bgb_summary_card', 'bgb_targets_card'] },
+    { key: 'plan',  label: 'Plan',  sections: ['bgb_plan_card', 'bgb_summary_card', 'bgb_household_card', 'bgb_targets_card'] },
     { key: 'goals', label: 'Goals & funds', sections: ['gl_card', 'sf_card'], solo: true },
+  ],
+  // Actuals (metrics R2, owner decision 2026-10-27): "Your month" is everything the tab has always
+  // been, month bar included; "Reports" is one card shown alone, with that bar hidden because a
+  // report never reads ACT.month. `jumpLinks` keeps the section links beside the two screens: the
+  // strip is either/or elsewhere, but Actuals is long enough that losing them would be a regression.
+  actuals: [
+    { key: 'month',   label: 'Your month', jumpLinks: true, sections: [
+        'ac_monthbar', 'ac_log_card', 'ac_pva_card', 'ac_cards_section', 'ac_funds_section', 'ac_tx_card'] },
+    { key: 'reports', label: 'Reports', sections: ['ac_rep_card'], solo: true },
   ],
 };
 
@@ -5169,6 +5445,10 @@ function applyScreens(tab) {
     }).length;
     panel.classList.toggle('screen-solo', !!active.solo || visibleChildren <= 1);
   }
+  // A screen that loads its own data announces itself here (Actuals > Reports fetches on show). A
+  // hook keyed by screen rather than a call from setActiveScreen, because a tab click re-enters
+  // through renderTabIndex and would otherwise miss it.
+  if (typeof window.__onScreenShown === 'function') { try { window.__onScreenShown(tab, active.key); } catch (e) {} }
 }
 
 function tabIndexModel(tab) {
@@ -5306,6 +5586,9 @@ function tabIndexModel(tab) {
 // The value a SCREEN entry carries. Reuses the section model rather than a second source: a
 // screen's number is the number of the section it is named for, so the two cannot disagree.
 function screenValue(tab, screen) {
+  // Actuals' two screens are a switch, not a summary: the first of their sections to carry a value
+  // is "Funds 3", which would read as the number of months.
+  if (tab === 'actuals') return null;
   const model = tabIndexModel(tab);
   const byId = Object.fromEntries(model.map(e => [e.id, e.value]));
   // `tables` maps to the Summary deliberately: that screen no longer CONTAINS the Summary card,
@@ -5334,14 +5617,27 @@ function renderTabIndex() {
   if (screens.length) {
     applyScreens(tab);
     const cur = activeScreenKey(tab);
-    el.innerHTML = screens.map(sc => {
+    let html = screens.map(sc => {
       const v = screenValue(tab, sc);
-      return '<a href="#" class="tix' + (sc.key === cur ? ' is-here' : '') + '" data-screen="' + tixEsc(sc.key) + '">'
+      return '<a href="#" class="tix' + (sc.key === cur ? ' is-here' : '') + '" data-screen="' + tixEsc(sc.key) + '"'
+        + (sc.key === cur ? ' aria-current="page"' : '') + '>'
         + tixEsc(sc.label) + (v ? ' <b>' + tixEsc(v) + '</b>' : '') + '</a>';
     }).join('');
+    // The active screen's own section links follow the screens, so a long screen keeps its jump
+    // links. Only where the screen asks for them (`jumpLinks`): Tax's screens are themselves the
+    // sections, and listing both would be the same navigation twice.
+    const here = screens.find(sc => sc.key === cur);
+    const links = (here && here.jumpLinks) ? tabIndexModel(tab).filter(e => here.sections.indexOf(e.id) >= 0) : [];
+    if (links.length) {
+      html += '<span class="tix-sep" aria-hidden="true"></span>' + links.map(e =>
+        '<a href="#" class="tix" data-tix="' + tixEsc(e.id) + '">' + tixEsc(e.label)
+        + (e.value ? ' <b>' + tixEsc(e.value) + '</b>' : '') + '</a>').join('');
+    }
+    el.innerHTML = html;
     el.hidden = false;
     paintSectionValues(tabIndexModel(tab));
-    return;                       // no scroll-spy: on a switcher there is nothing to spy on
+    if (links.length) observeTabIndex();     // spy on the jump links only; the screen links are a switch
+    return;
   }
 
   const model = tabIndexModel(tab);
@@ -5375,8 +5671,14 @@ function paintSectionValues(model) {
 // Jump to a section. If it is a closed <details>, open it first: an index entry that scrolls you
 // to a shut lid is worse than no entry at all.
 function tabIndexGo(id) {
-  const sec = document.getElementById(id);
+  let sec = document.getElementById(id);
   if (!sec) return;
+  // A target on the OTHER screen of a tab is hidden, and scrolling to a hidden element goes nowhere:
+  // switch to the screen that owns it first (re-rendering the strip), then carry on as usual.
+  const at = document.querySelector('#tabbar .tab-btn.active');
+  const tab = at ? at.dataset.tab : null;
+  const owner = tabScreens(tab).find(sc => sc.sections.some(sid => { const n = document.getElementById(sid); return n && (n === sec || n.contains(sec)); }));
+  if (owner && owner.key !== activeScreenKey(tab)) { setActiveScreen(tab, owner.key); sec = document.getElementById(id) || sec; }
   if (sec.tagName === 'DETAILS' && !sec.open) sec.open = true;
   const closed = sec.closest('details:not([open])');
   if (closed) closed.open = true;
@@ -5393,12 +5695,12 @@ let _tixObserver = null;
 function observeTabIndex() {
   if (!('IntersectionObserver' in window)) return;     // highlight is an enhancement, not a need
   if (_tixObserver) _tixObserver.disconnect();
-  const ids = Array.from(document.querySelectorAll('#tabIndex .tix')).map(a => a.dataset.tix);
+  const ids = Array.from(document.querySelectorAll('#tabIndex .tix[data-tix]')).map(a => a.dataset.tix);
   if (!ids.length) return;
   _tixObserver = new IntersectionObserver(entries => {
     entries.forEach(en => {
       if (!en.isIntersecting) return;
-      document.querySelectorAll('#tabIndex .tix').forEach(a =>
+      document.querySelectorAll('#tabIndex .tix[data-tix]').forEach(a =>
         a.classList.toggle('is-here', a.dataset.tix === en.target.id));
     });
   }, { rootMargin: '-70px 0px -65% 0px', threshold: 0 });
@@ -10021,6 +10323,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     btn.addEventListener('click', () => {
       const t = btn.dataset.tab;
       if (!t) return;   // the Actuals ‹/› month-nav buttons reuse .tab-btn but aren't real tabs
+      // Arriving at Actuals from another tab opens "Your month", not whichever screen was last used:
+      // a link that says "Actuals" (Overview's "log what you have spent") must not land on a report.
+      if (t === 'actuals' && !btn.classList.contains('active')) { try { _screenState.actuals = 'month'; } catch (e) {} }
       document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b === btn));
       // `hidden` as well as the class. Every panel is a <main> now, and the HTML spec permits
       // more than one only when the others are HIDDEN -- and `display:none` from a stylesheet
@@ -10358,6 +10663,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!b) return;                       // an unknown tab name must not swallow the click
     e.preventDefault();
     b.click();
+    // `data-go-to` names a section on that tab; tabIndexGo switches to the screen that owns it.
+    if (a.dataset.goTo) tabIndexGo(a.dataset.goTo);
   });
 
   // ---- Net-worth forecast: current net worth + level annual investing → cone over time ----
@@ -10724,7 +11031,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     nwCurrentField.sync(); nwAnnualField.sync(); nwYearsField.sync();
     formatUSDFields();
     nwUpdateHorizonNote();
-    const cur = N('nw_current'), ann = N('nw_annual'), ret = P('nw_return'), band = P('nw_band'), yrs = Math.max(1, Math.round(N('nw_years')));
+    try { hhPaintLens(); } catch (e) {}   // TODO-293
+    let cur = N('nw_current'), ann = N('nw_annual');
+    const ret = P('nw_return'), band = P('nw_band'), yrs = Math.max(1, Math.round(N('nw_years')));
     const targets = ((($('nw_targets') || {}).value) || '').split(',').map(s => {
       s = s.trim().toLowerCase(); if (!s) return null;
       let m = 1; const last = s.slice(-1);
@@ -10734,9 +11043,17 @@ document.addEventListener('DOMContentLoaded', async () => {
     try {
       const body = { currentNetWorth: cur, annualContribution: ann, years: yrs, returnRate: ret, band: band };
       if (targets.length) body.targets = targets;   // blank input → backend uses its auto ladder
-      const r = await post('/api/networth', body);
+      let r = await post('/api/networth', body);
       // Keep a NOMINAL copy of the cone for the Actuals overlay (before any real-dollars deflation below).
       window.__nwForecast = { yearByYear: r.yearByYear.map(p => ({ year: p.year, low: p.low, mid: p.mid, high: p.high })), anchorValue: cur };
+      // TODO-293: Household paints a second cone (+ her invested balance, + her yearly investing);
+      // the Actuals overlay above keeps reading Me.
+      const hh = (hhLens() === 'household' && hhReady()) ? hhGet() : null;
+      if (hh) {
+        cur = cur + Math.max(0, +hh.balance || 0);
+        ann = ann + hhAnnualInvest(hh);
+        r = await post('/api/networth', Object.assign({}, body, { currentNetWorth: cur, annualContribution: ann }));
+      }
       const infl = P('nw_infl'), real = !!($('nw_real') && $('nw_real').checked);
       if (real && infl > 0) {   // deflate the nominal projection into today's purchasing power
         const disc = y => Math.pow(1 + infl, y);
@@ -15465,6 +15782,191 @@ document.addEventListener('DOMContentLoaded', async () => {
     return h + (tailRows || '') + '</tbody></table>';
   }
 
+  // ---- Household lens (TODO-293, docs/household-lens-design.md) ----
+  // Owner, 2026-11-13: "a way so I can do household projection and investment without doing a full
+  // household expenses". Nothing is merged and nothing is shared: both pieces live in HIS bgb blob,
+  // which is already synced to his devices and already sandboxed by What-If (no new storage key,
+  // so the three key allowlists cannot drift apart again, BUG-0041).
+  //   bgb.helpPairs  — ONE amount, TWO rows: "Rent help" joins the bill it helps with (counted in his
+  //                    budget, Remaining drops once, and it merges into that bill's Actuals plan line),
+  //                    and the budget summary ALSO shows it as investing (the Investing tile, the "Rent
+  //                    help" row and the "Investing total" row under By bucket). Remaining, By type,
+  //                    FIRE and the forecast (Me) never count it twice.
+  //   bgb.household  — what she invests per paycheck, her pay frequency, her invested balance, her
+  //                    monthly spending, and the Me / Household lens for FIRE and the forecast.
+  // "Me" never changes: the Me requests run exactly as before and alone write window.__fireResult /
+  // window.__nwForecast, which the plan lock, the progress log and What-If compare against.
+  const HH_FREQS = { 52: 'Weekly', 26: 'Every 2 weeks', 24: 'Twice a month', 12: 'Monthly' };
+  function hhGet() { return (bgb && bgb.household && typeof bgb.household === 'object') ? bgb.household : null; }
+  function hhName() { const h = hhGet(); return ((h && h.name) || '').trim() || 'Partner'; }
+  function hhLens() { const h = hhGet(); return h && h.lens === 'household' ? 'household' : 'me'; }
+  function hhFreq(h) { const f = +((h || {}).payFreq); return HH_FREQS[f] ? f : 26; }
+  function hhAnnualInvest(h) { return Math.max(0, +((h || {}).perPaycheck) || 0) * hhFreq(h); }
+  function hhReady(h) { h = h || hhGet(); return !!h && (hhAnnualInvest(h) > 0 || (+h.balance || 0) > 0 || (+h.spendMonthly || 0) > 0); }
+  // The household request: his Me body plus her figures, and nothing else changes. `income` goes,
+  // because her income is not an input and a savings rate over his income alone would be wrong.
+  function householdBody(me, h) {
+    const b = Object.assign({}, me);
+    b.currentNetWorth = (+me.currentNetWorth || 0) + Math.max(0, +h.balance || 0);
+    b.annualSavings = (+me.annualSavings || 0) + hhAnnualInvest(h);
+    b.annualSpend = (+me.annualSpend || 0) + 12 * Math.max(0, +h.spendMonthly || 0);
+    delete b.income;
+    return b;
+  }
+  window.householdBody = householdBody;   // test seam
+  // Your investing total with the help you give. Integer cents, so each money cell of the total is
+  // exactly the sum of the figures printed above it (what pp(), f2() and f2(x12) print).
+  function hhInvestTotal(mineMonthly, helpAmounts, myPf) {
+    const helps = (helpAmounts || []).map(Number).filter(a => a > 0); if (!helps.length) return null;
+    const c = v => Math.round((+v || 0) * 100);
+    const cells = m => [c(m * 12 / myPf), c(m), c(m * 12)];
+    const t = [mineMonthly, ...helps].map(cells).reduce((a, b) => a.map((v, i) => v + b[i]));
+    return { pp: t[0] / 100, mo: t[1] / 100, yr: t[2] / 100 };
+  }
+  window.hhInvestTotal = hhInvestTotal;   // test seam
+  function hhPairs() {
+    return Array.isArray(bgb && bgb.helpPairs)
+      ? bgb.helpPairs.filter(p => p && (+p.amount || 0) > 0 && String(p.joins || '').trim()) : [];
+  }
+  // The name of the (active) line called `joins` in bucket `b`, local or shared, or null.
+  function hhLineInBucket(b, bi, hbAsg, joins) {
+    const want = String(joins || '').trim().toLowerCase(); if (!want) return null;
+    const hit = it => (it && !bgbIsArchived(it) && String(it.name || '').trim().toLowerCase() === want) ? String(it.name).trim() : null;
+    for (const it of (b.items || [])) { const n = hit(it); if (n) return n; }
+    for (const g of (b.groups || [])) for (const it of (g.items || [])) { const n = hit(it); if (n) return n; }
+    for (const line of hbLinesInBucket(hbAsg, b, bi)) { const n = hit(hbAsItem(line)); if (n) return n; }
+    return null;
+  }
+  // Where each pair is counted: the bucket holding the bill it joins, under that bill's name (so the
+  // Actuals plan line is the bill plus the help, and no separate line can show as unplanned). A bill
+  // that is gone (renamed, archived) does not make the money disappear: it is counted in the first
+  // Need bucket under its own label, and the card says so.
+  function hhPlacement(hbAsg) {
+    const out = {};
+    const needBi = Math.max(0, (bgb.buckets || []).findIndex(b => b.kind === 'need'));
+    hhPairs().forEach((p, pi) => {
+      out[pi] = { bi: needBi, name: String(p.label || 'Help').trim() || 'Help', missing: true };
+      for (let bi = 0; bi < (bgb.buckets || []).length; bi++) {
+        const nm = hhLineInBucket(bgb.buckets[bi], bi, hbAsg, p.joins);
+        if (nm) { out[pi] = { bi: bi, name: nm, missing: false }; break; }
+      }
+    });
+    return out;
+  }
+  function hhHelpRowsHtml(bi, hbAsg) {
+    const pl = hhPlacement(hbAsg);
+    return hhPairs().map((p, pi) => {
+      if (!pl[pi] || pl[pi].bi !== bi) return '';
+      const label = String(p.label || 'Help').trim() || 'Help';
+      const sub = pl[pi].missing
+        ? '"' + String(p.joins).trim() + '" is not in your budget, so it is counted here'
+        : 'for ' + hhName() + ' · joins ' + pl[pi].name + ' · she invests it';
+      return '<tr class="hh-help-tr" data-hhpair="' + pi + '"><td></td>'
+        + '<td><span class="hb-name">↳ ' + esc(label) + '</span> <span class="hb-who">' + esc(sub) + '</span></td>'
+        + '<td></td><td><span class="bgb-flags"><span class="mng-flag" title="set in Budget ▸ Household">Household</span></span></td>'
+        + '<td class="num">' + f2(+p.amount) + '</td><td></td></tr>';
+    }).join('');
+  }
+  // The Budget ▸ Household card. Inputs only; every number it implies is drawn where it belongs
+  // (the bucket row, the Rent help and Investing total rows, the Investing tile, the FIRE / forecast lens).
+  function hhPlanLineNames() {
+    const names = new Set();
+    (bgb.buckets || []).forEach(b => {
+      (b.items || []).forEach(it => { if (!bgbIsArchived(it) && it.name) names.add(String(it.name).trim()); });
+      (b.groups || []).forEach(g => (g.items || []).forEach(it => { if (!bgbIsArchived(it) && it.name) names.add(String(it.name).trim()); }));
+    });
+    ((typeof hb !== 'undefined' && hb && hb.lines) || []).forEach(l => { if (l && l.name) names.add(String(l.name).trim()); });
+    return [...names].filter(Boolean).sort((a, b) => a.localeCompare(b));
+  }
+  function hhRenderCard() {
+    const body = $('hh_body'); if (!body) return;
+    if (body.contains(document.activeElement)) return;   // never redraw under the user's cursor
+    const h = hhGet() || {}, p = (Array.isArray(bgb.helpPairs) && bgb.helpPairs[0]) || {};
+    const usd = v => (+v > 0 ? fmtUSDval(+v) : '');
+    const names = hhPlanLineNames();
+    const joins = String(p.joins || '').trim() || (names.find(n => n.toLowerCase() === 'rent') || '');
+    const opts = names.map(n => '<option value="' + esc(n) + '"' + (n === joins ? ' selected' : '') + '>' + esc(n) + '</option>').join('')
+      + (joins && !names.includes(joins) ? '<option value="' + esc(joins) + '" selected>' + esc(joins) + ' (not in your budget)</option>' : '');
+    const nm = esc(hhName());
+    body.innerHTML =
+      '<div class="hh-grid">'
+      + '<label>Partner’s name<input type="text" id="hh_name" autocomplete="off" value="' + esc(h.name || '') + '" placeholder="Partner"></label>'
+      + '</div>'
+      + '<div class="subhead" style="margin:14px 0 6px">A bill you help with</div>'
+      + '<p class="mini muted" style="margin:0 0 8px">You pay this much more of the bill so ' + nm + ' can invest it. It is spent once, in that bill (your Remaining drops once and it joins the bill’s plan line in Actuals). The budget summary also counts it as your investing, in the Investing tile and the Investing total. FIRE and the forecast (Me) leave it out.</p>'
+      + '<div class="hh-grid">'
+      + '<label>Amount per month<input type="text" inputmode="decimal" data-fmt="usd" id="hh_help_amt" value="' + usd(p.amount) + '" placeholder="0"></label>'
+      + '<label>Joins the bill<select id="hh_help_joins"><option value="">Choose a bill</option>' + opts + '</select></label>'
+      + '<label>Row label<input type="text" id="hh_help_label" autocomplete="off" value="' + esc(p.label || 'Rent help') + '"></label>'
+      + '</div>'
+      + '<div class="subhead" style="margin:14px 0 6px">What ' + nm + ' invests (for the Household view)</div>'
+      + '<div class="hh-grid">'
+      + '<label>Per paycheck<input type="text" inputmode="decimal" data-fmt="usd" id="hh_pp" value="' + usd(h.perPaycheck) + '" placeholder="0"></label>'
+      + '<label>Paid<select id="hh_freq">' + Object.keys(HH_FREQS).sort((a, b) => b - a).map(f => '<option value="' + f + '"' + (+f === hhFreq(h) ? ' selected' : '') + '>' + HH_FREQS[f] + '</option>').join('') + '</select></label>'
+      + '<label>Invested today<input type="text" inputmode="decimal" data-fmt="usd" id="hh_bal" value="' + usd(h.balance) + '" placeholder="0"></label>'
+      + '<label>Her spending per month<input type="text" inputmode="decimal" data-fmt="usd" id="hh_spend" value="' + usd(h.spendMonthly) + '" placeholder="0"></label>'
+      + '</div>'
+      + '<p class="mini muted" style="margin:8px 0 0" id="hh_summary">' + hhSummaryText() + '</p>';
+    try { formatUSDFields(); } catch (e) {}
+  }
+  function hhSummaryText() {
+    const h = hhGet();
+    if (!hhReady(h)) return 'Fill in what she invests to use the Household view on FIRE and the Overview forecast. Your own (Me) numbers never change.';
+    const yr = hhAnnualInvest(h), help = hhPairs().reduce((a, p) => a + (+p.amount || 0), 0) * 12;
+    let t = 'Household view adds ' + f$(yr) + '/yr of ' + esc(hhName()) + '’s investing, ' + f$(+h.balance || 0) + ' invested today, and '
+      + f$(12 * (+h.spendMonthly || 0)) + '/yr of her spending to your own figures.';
+    if (help > 0 && yr < help) t += ' That is less than the ' + f$(help) + '/yr rent help you planned.';
+    return t;
+  }
+  function hhReadCard() {
+    const v = id => { const e = $(id); return e ? e.value : ''; };
+    const h = Object.assign({}, hhGet() || {});
+    h.name = v('hh_name').trim();
+    h.perPaycheck = Math.max(0, rn(v('hh_pp')) || 0);
+    h.payFreq = HH_FREQS[+v('hh_freq')] ? +v('hh_freq') : 26;
+    h.balance = Math.max(0, rn(v('hh_bal')) || 0);
+    h.spendMonthly = Math.max(0, rn(v('hh_spend')) || 0);
+    if (!h.lens) h.lens = 'me';
+    bgb.household = h;
+    const amt = Math.max(0, rn(v('hh_help_amt')) || 0), joins = v('hh_help_joins').trim();
+    const prev = (Array.isArray(bgb.helpPairs) && bgb.helpPairs[0]) || {};
+    if (amt > 0 || joins || prev.id) {
+      bgb.helpPairs = [{ id: prev.id || bgbNewIid(), amount: amt, joins: joins, label: v('hh_help_label').trim() || 'Rent help' }];
+    }
+  }
+  function hhOnCardChange() {
+    hhReadCard();
+    saveBgb();
+    bgbRender();                       // the bucket row + totals + the Rent help / Investing total rows
+    const sm = $('hh_summary'); if (sm) sm.innerHTML = hhSummaryText();   // the name inside is esc()'d
+    hhRefreshLensViews();
+  }
+  // The Me / Household chips, drawn above FIRE's figures and the Overview forecast.
+  function hhLensHtml() {
+    const lens = hhLens(), ready = hhReady();
+    const chip = (v, label) => '<button type="button" class="chip' + (lens === v ? ' active' : '') + '" data-hh-lens="' + v + '" aria-pressed="' + (lens === v) + '">' + label + '</button>';
+    let note = '';
+    if (lens === 'household' && !ready) note = '<span class="mini warn-text">Showing Me: add what ' + esc(hhName()) + ' invests in Budget ▸ Household for the household view.</span>';
+    else if (lens === 'household') note = '<span class="mini muted">You + ' + esc(hhName()) + '</span>';
+    return '<div class="chips" role="group" aria-label="Whose projection">' + chip('me', 'Me') + chip('household', 'Household') + '</div>' + note;
+  }
+  function hhPaintLens() {
+    ['fire_hh_lens', 'nw_hh_lens'].forEach(id => { const el = $(id); if (el) el.innerHTML = hhLensHtml(); });
+  }
+  function hhRefreshLensViews() {
+    hhPaintLens();
+    try { renderNetWorth(); } catch (e) {}
+    try { if ($('tab-fire') && !$('tab-fire').hidden) fireCalc(); } catch (e) {}
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('[data-hh-lens]'); if (!b) return;
+    if (!bgb.household || typeof bgb.household !== 'object') bgb.household = {};
+    bgb.household.lens = b.getAttribute('data-hh-lens') === 'household' ? 'household' : 'me';
+    saveBgb();
+    hhRefreshLensViews();
+  });
+  document.addEventListener('change', e => { if (e.target && e.target.closest && e.target.closest('#hh_body')) hhOnCardChange(); });
+
   function bgbRender() {
     let h = '';
     const hbAsg = hbAssignShared(bgb.buckets, hb.lines);
@@ -15492,7 +15994,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         // Shared lines are now rows of the SAME table as the local items (§5.1), not a separate
         // list appended after it -- so the columns align, the drag grip works, and the block
         // stops reading as a stranded band between the table and the groups below.
-        h += itemsTable(bi, 'd', b.items, hbLines.length ? hbLinesHtml(hbLines) : '', true, bgbTaxTabSlot(bi, 'd'))
+        h += itemsTable(bi, 'd', b.items, (hbLines.length ? hbLinesHtml(hbLines) : '') + hhHelpRowsHtml(bi, hbAsg), true, bgbTaxTabSlot(bi, 'd'))
           + '<button class="seed-btn bgb-additem" data-add="' + bi + '_d">+ item</button>';
         // optional named sub-groups
         b.groups.forEach((g, gi) => {
@@ -15534,6 +16036,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     // share picker does. Its only two call sites were boot and its own change handler, so a
     // bucket delete/rename/add/reorder left it offering a name that no longer existed.
     try { bgbRenderRoundUp(); } catch (e) {}
+    try { hhRenderCard(); } catch (e) {}   // TODO-293
     bgbTotals();
     // The share picker lists the SAME local lines this render just drew, so it restacks with
     // them -- otherwise renaming or deleting a line leaves the picker offering a ghost. Only
@@ -15631,6 +16134,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const root = $('bgBuilder');
     const setCell = (it, sel) => { const c = root.querySelector(sel); if (c) { c.textContent = f2(myShare(it)); const sp = (it.split == null ? 100 : +it.split); c.title = sp < 100 ? ('full ' + f2(itemTotal(it)) + ' · your ' + sp + '%') : ''; } };
     const hbAsg = hbAssignShared(bgb.buckets, hb.lines);
+    const hhPl = hhPlacement(hbAsg);   // TODO-293: where each help pair is counted
     bgb.buckets.forEach((b, bi) => {
       let btotal = 0;
       // TODO-291: `addLine` is called for archived items too (it routes them to archivedByKind),
@@ -15662,6 +16166,16 @@ document.addEventListener('DOMContentLoaded', async () => {
       // spends this bucket's money, and counting only the direct slot would under-report the
       // bucket the moment anything is grouped.
       hbLinesInBucket(hbAsg, b, bi).forEach(line => { const it = hbAsItem(line); btotal += myShare(it); addLine(b.kind, it); });
+      // TODO-293: the help half of a pair. Same myShare()/addLine() as the bill it joins, under the
+      // bill's NAME, so the Actuals plan line is the bill plus the help (Rent 1,391 + 214 = 1,605)
+      // and no separate "Rent help" line exists to show as unplanned. Before the round-up, so the
+      // bucket rounds what it really holds. The Investing tile and the By bucket "Investing total" count it as investing too
+      // (paint-only, below), unless the bill it joins is itself an investment line: then this loop already counted it once.
+      hhPairs().forEach((p, pi) => {
+        const pl = hhPl[pi]; if (!pl || pl.bi !== bi) return;
+        const it = { name: pl.name, amount: +p.amount, split: null };
+        btotal += myShare(it); addLine(b.kind, it);
+      });
       // Round-up, bucket scope. Applied AFTER everything real in the bucket -- items, groups and
       // shared lines -- so it rounds the number the user actually sees on the bucket, not a
       // partial sum. Deliberately NOT passed to addLine(): plan LINES are what the Actuals tab
@@ -15784,7 +16298,20 @@ document.addEventListener('DOMContentLoaded', async () => {
       fold.framework.investment += taxInvest + erInvest;   // Tax-tab investments always count as Investment — not a category, bypasses countsAs entirely
 
       // Verdict headline: investment rate vs the strategy's investment target
-      const _invPct = pctBase > 0 ? fold.framework.investment / pctBase : 0;
+      // The help you give counts as investing in the TILE and the By bucket total only (docs/household-invest-total-design.md
+      // §6); `fold`, By type, Remaining and every projection keep reading fold.framework.investment.
+      // A help joined to a line that ALREADY counts as investing is left out here, so it is counted
+      // exactly once (through its line): either its bucket is an investment kind (it is then in
+      // invTotal and fold.framework.investment), or its bucket's category "Counts toward" Investment
+      // (Setup > Categories; it is then folded into fold.framework.investment). ONE predicate drives
+      // the tile, the By bucket help rows and total, and the By type note.
+      const hhCount = hhPairs().map((p, pi) => ({ p: p, pi: pi })).filter(x => {
+        const hb_ = bgb.buckets[(hhPl[x.pi] || {}).bi];
+        const cat_ = hb_ && categories.find(c => c.key === hb_.kind);
+        return !(hb_ && (hb_.kind === 'investment' || (cat_ && cat_.countsAs === 'investment')));
+      });
+      const hhHelps = hhCount.map(x => +x.p.amount || 0), hhHelpMo = hhHelps.reduce((a, v) => a + v, 0);
+      const _invPct = pctBase > 0 ? (fold.framework.investment + hhHelpMo) / pctBase : 0;
       const _invTgt = T.investment != null ? T.investment : 0.20;
       // Expose the derived monthly plan baseline so the Actuals tab can lock it for plan-vs-actual.
       const planLines = {};
@@ -15807,10 +16334,11 @@ document.addEventListener('DOMContentLoaded', async () => {
       // performance on average but makes it WORSE in over a third of cases, and the moderator is
       // whether attention lands on the task or the self. An amount and a distance say the same
       // thing and judge nothing -- and a dollar delta is more actionable than a percentage point.
-      const _invAmt = fold.framework.investment, _invTgtAmt = pctBase * _invTgt;
+      const _invAmt = fold.framework.investment + hhHelpMo, _invTgtAmt = pctBase * _invTgt;
       const _invDelta = _invAmt - _invTgtAmt;
       // The verb moved into the tile's label so it is not said twice. The rest of this line is
       // unchanged and deliberately so -- see the note above on grading the month, not the person.
+      const hhHelpWord = hhCount.length === 1 ? esc(String(hhCount[0].p.label || 'help').trim() || 'help') : 'help';
       const _invLine = f2(_invAmt) + '/mo — ' + f2(Math.abs(_invDelta))
         + (_invDelta >= 0 ? ' above' : ' below') + ' the ' + (_invTgt * 100).toFixed(0) + '% target';
       // "Where a gross dollar goes" — the establishing shot, above the judgement.
@@ -15873,7 +16401,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           cs += '<div class="gdb mini muted">Calculate your taxes to see where your gross pay goes. <a href="#" data-go="tax">Open the Tax tab \u2192</a></div>';
         }
       }
-      cs += '<div class="tiles" style="margin-bottom:10px"><div class="tile ' + (_invPct >= _invTgt ? 'good' : 'warn') + '"><div class="k">Investing</div><div class="v" style="font-size:var(--fs-lg);font-variant-numeric:tabular-nums">' + esc(_invLine) + '</div><div class="s">' + (_invPct * 100).toFixed(0) + '% of ' + f2(pctBase) + '/mo · plan + payroll · vs ' + esc(bgb.strategy) + '</div></div></div>';
+      cs += '<div class="tiles" style="margin-bottom:10px"><div class="tile ' + (_invPct >= _invTgt ? 'good' : 'warn') + '"><div class="k">Investing</div><div class="v" style="font-size:var(--fs-lg);font-variant-numeric:tabular-nums">' + esc(_invLine) + '</div><div class="s">' + (_invPct * 100).toFixed(0) + '% of ' + f2(pctBase) + '/mo · plan + payroll' + (hhHelpMo > 0 ? ' + ' + f2(hhHelpMo) + ' ' + hhHelpWord : '') + ' · vs ' + esc(bgb.strategy) + '</div></div></div>';
       // 1) By type vs the selected strategy — per-paycheck + monthly + yearly + target + Δ. The
       // three rows are always the framework kinds (folded per countsAs); anything standalone
       // (countsAs=null) gets its own visually-distinct group below with no target — see
@@ -15906,6 +16434,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       cs += '<tr class="total"><td>Spent + invested</td><td class="num">' + pp(allocTot) + '</td><td class="num">' + f2(allocTot) + '</td><td class="num">' + f2(allocTot * 12) + '</td><td class="num">' + pctOf(allocTot) + '</td><td></td><td></td></tr>';
       cs += '<tr><td>Unallocated take-home</td><td class="num ' + (rem >= 0 ? 'good-text' : 'bad-text') + '">' + pp(rem) + '</td><td class="num ' + (rem >= 0 ? 'good-text' : 'bad-text') + '">' + f2(rem) + '</td><td class="num">' + f2(rem * 12) + '</td><td class="num">' + pctOf(rem) + '</td><td></td><td></td></tr>';
       cs += '</table>';
+      if (hhHelpMo > 0) cs += '<p class="mini muted hh-type-note">This table counts your ' + f2(hhHelpMo) + '/mo ' + (hhCount.length === 1 ? hhHelpWord : 'of help')
+        + ' where it is spent, in its bill. The Investing tile above also counts it as investing.</p>';
       if (taxInvest > 0) cs += '<div class="note-box">Investment includes your <b>' + f2(taxInvest) + '/mo</b> of 401k/HSA/Roth/ESPP from the <b>Tax</b> tab, on top of budget investments' + (erInvest > 0.005 ? ', plus <b>' + f2(erInvest) + '/mo</b> your employer puts in your HSA (not from your pay)' : '') + '. Percentages are of after-tax income (take-home + investments).</div>';
 
       // 2) Bar graph by type (% of after-tax income) — same framework fold + standalone group
@@ -15981,6 +16511,26 @@ document.addEventListener('DOMContentLoaded', async () => {
           cs += rowFor('<span class="bgb-inv-kid">' + esc(c.name) + '</span>', c.total,
                        'investment', 'bgb-inv-sub');
         });
+      }
+      // TODO-293: the help you give, then your investing total with it (docs/household-invest-total-design.md).
+      // The help is spent once, in its bill; here it is an ADDEND of the total, not a child of the
+      // Investments roll-up, and it is in no percentage or projection other than its own two rows.
+      const hhTot = hhInvestTotal(invTotal, hhHelps, pf);
+      if (hhTot) {
+        const hhNm = esc(hhName()), one = hhHelps.length === 1;
+        hhCount.forEach(({ p, pi }) => {
+          const amt = +p.amount || 0, pl = hhPl[pi] || {};
+          const where = pl.missing ? ((bgb.buckets[pl.bi] || {}).name || 'your budget') : pl.name;
+          cs += '<tr class="hh-inv-help"><td>' + esc(String(p.label || 'Help').trim() || 'Help')
+            + ' <span class="bgb-inv-src">' + hhNm + ' invests it · already budgeted in ' + esc(where) + '</span></td>'
+            + '<td><span style="color:' + categoryColor('investment') + '" aria-hidden="true">○</span> ' + esc(KINDS.investment.label) + '</td>'
+            + '<td class="num">' + pp(amt) + '</td><td class="num">' + f2(amt) + '</td><td class="num">' + f2(amt * 12) + '</td>'
+            + '<td class="num">' + pctOf(amt) + '</td></tr>';
+        });
+        cs += '<tr class="total hh-inv-total"><td>Investing total <span class="bgb-inv-src">incl. '
+          + (one ? esc(String(hhCount[0].p.label || 'help').trim() || 'help') : 'help') + '</span></td><td></td>'
+          + '<td class="num">' + f2(hhTot.pp) + '</td><td class="num">' + f2(hhTot.mo) + '</td><td class="num">' + f2(hhTot.yr) + '</td>'
+          + '<td class="num">' + pctOf(invTotal + hhHelpMo) + '</td></tr>';
       }
       cs += '</table>';
 
@@ -16476,6 +17026,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   // the right answer to a different question (what you will OWE) and was $788/mo wrong about the
   // one that matters here (what you can SPEND).
   function bgbJobChangeForward() {
+    // The owner's switch (2026-11-15): "the job change is in the past, I want to be able to disable
+    // it so the numbers are coming from the tax tab instead". Off = no job change exists, as far as
+    // the budget is concerned: no base, no label, no "new budget is coming" banner.
+    if (bgb.jobChangeOff) return null;
     const f = window.__jcPay;                        // set by jcRefreshForwardMonthly; see there
     if (!f || !f.from) return null;
     const fwd = +f.forward;
@@ -16505,7 +17059,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     //
     // No try/catch: `window.__jobChange` is assigned at parse time by a top-level IIFE and this
     // runs long after, so a throw here would be a real fault I want to see rather than swallow.
-    const jc = window.__jobChange;
+    // Switched off on the Budget tab (bgb.jobChangeOff): no job change exists for the base, so
+    // nothing is pending either.
+    const jc = bgb.jobChangeOff ? null : window.__jobChange;
     if (jc && jc.forwardPending && jc.forwardPending()) return null;
     // TODO-279. The cheque you are actually getting, not an average of the year. `pp.phases` are
     // the priced stretches from the Job change card — the same figures the table above prints, so
@@ -16516,7 +17072,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     // change move the budget base. "Nothing leaves this card until Apply" is the card's whole
     // contract and its copy says so; `jc_a_takehome` is written only by jcApply, which is the same
     // signal `jcRefreshForwardMonthly` and `forwardPending` already gate on.
-    const applied = (typeof S === 'function') && rn(S('jc_a_takehome')) > 0;
+    const applied = !bgb.jobChangeOff && (typeof S === 'function') && rn(S('jc_a_takehome')) > 0;
     const pp = applied ? window.__jcPhasePay : null;
     if (pp && pp.perYear > 0) {
       const today = isoLocalDate(new Date());
@@ -16596,7 +17152,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         // before December tells the reader it is settled when it is not — the same class of defect
         // as the one this label already carries a note about.
         // Same gate as the resolver: an un-applied card must not relabel the base either.
-        const pp = ((typeof S === 'function') && rn(S('jc_a_takehome')) > 0)
+        const pp = (!bgb.jobChangeOff && (typeof S === 'function') && rn(S('jc_a_takehome')) > 0)
                    ? window.__jcPhasePay : null;
         if (pp && pp.perYear > 0) {
           const today = isoLocalDate(new Date());
@@ -16623,6 +17179,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (bgb.baseLocked) { const v = bgbResolveBase(); if (v != null) bgb.baseMonthly = v; }
         else { bgb.baseMonthly = rn((bgBaseEl || {}).value); }
         saveBgb(); bgbTotals();
+        // The Job change strip and the Budget pointer both say whether the base is tracking a
+        // source, so a lock flip has to repaint them.
+        bgbJobChangeSync();
       },
     });
   }
@@ -16643,20 +17202,116 @@ document.addEventListener('DOMContentLoaded', async () => {
   // after-tax) is already removed before take-home, so the budget shows only spendable cash. Auto-track
   // the Tax tab's take-home until you type your own — or, when catch-up mode is on, the lower
   // rest-of-year take-home during the sprint (so the budget reflects the tighter cash).
+  // The Job change card's switch strip (#jc_use) and everything that hangs off it: the strip's
+  // visibility, `aria-checked`, status line, the card body's disabled/grayed state, the What-If
+  // line, the Apply note, and the Budget tab's pointer line. Called LAST in bgbBaseAutoFill so the
+  // dollar figure it prints is the base that was just resolved, on both the locked and unlocked
+  // exits.
+  //
+  // Reads bgb.jobChangeOff fresh every time: What-If swaps the bgb blob in and out, so a cached copy
+  // would show the real plan's state inside a scenario.
+  //
+  // The strip exists only while there is a job change to switch off (applied, or its forward pay
+  // computed). The body is grayed only while the strip is shown: a leftover Off flag on a card
+  // with nothing applied must never leave the card looking dead with no switch to explain it.
+  function bgbJobChangeSync() {
+    const strip = $('jc_use'), sw = $('jc_use_switch'), stateEl = $('jc_use_state');
+    const note = $('bgb_jc_note');
+    if (!strip && !note) return;
+    // Read from the field, not through S(): S is the job-change IIFE's private helper, so from here
+    // `typeof S === 'function'` is false and such a guard would report "never applied".
+    const th = $('jc_a_takehome');
+    const applied = !!th && rn(th.value) > 0;
+    const exists = applied || !!window.__jcPay;
+    const off = !!bgb.jobChangeOff;
+    const jc = window.__jobChange;
+    const pending = !off && !!(jc && jc.forwardPending && jc.forwardPending());
+    // Does the budget base really come from the job change right now? bgbResolveBase sets
+    // bgbBasePayslip only for job-change figures, and it is deterministic, so asking again here
+    // leaves the flag exactly where the caller's own resolve put it.
+    // `resolved` is what THIS pass's resolver returned: the status line prints a dollar figure only
+    // when there is one, never the stored bgb.baseMonthly on its own (before the first calculation
+    // lands, that can be a stale number from the last session or an older source).
+    let drives = false, resolved = null;
+    if (exists) { resolved = bgbResolveBase(); drives = !off && !pending && bgbBasePayslip; }
+    const locked = bgbBaseIsLocked();
+    if (note) note.hidden = !(drives && locked);
+    if (!strip) return;
+    strip.hidden = !exists;
+    const effOff = exists && off;
+    const card = $('jc_card'), body = $('jc_body'), verd = $('jc_verdicts');
+    if (card) card.classList.toggle('is-off', effOff);
+    if (body) body.disabled = effOff;
+    if (verd) {
+      // Off: no role AND aria-live off. On: both back. See the markup comment on #jc_verdicts.
+      verd.setAttribute('aria-live', effOff ? 'off' : 'polite');
+      if (effOff) verd.removeAttribute('role'); else verd.setAttribute('role', 'status');
+    }
+    if (sw) sw.setAttribute('aria-checked', off ? 'false' : 'true');
+    if (stateEl) {
+      let txt = '';
+      const mo = resolved != null && bgb.baseMonthly > 0 ? fmt$(bgb.baseMonthly) : null;
+      // The Tax-tab source's name, computed once with the resolver's own gate and shared by the Off
+      // and On-incomplete rows so the two can never drift.
+      const cu = window.__catchupCash;
+      const taxSrc = (bgbCatchupMode && cu && cu.takeHomeMo != null)
+        ? 'the Tax tab\u2019s catch-up take-home' : 'the Tax tab take-home';
+      const lead = off ? 'Off.' : 'On.';
+      if (!locked) {
+        txt = lead + ' Your budget\u2019s base is a number you typed, so this changes nothing until you re-lock it on the Budget tab.';
+      } else if (off) {
+        txt = 'Off. Your budget runs on ' + taxSrc + (mo ? ': ' + mo + '/mo' : '') + '. Everything here is kept.';
+      } else if (pending || (drives && !mo)) {
+        txt = 'On. Your budget runs on this job change.';
+      } else if (drives) {
+        txt = 'On. Your budget runs on this job change: ' + mo + '/mo. Tax tab edits won\u2019t move it.';
+      } else {
+        txt = 'On. This card is incomplete, so your budget runs on ' + taxSrc + ' for now'
+          + (mo ? ': ' + mo + '/mo' : '') + '.';
+      }
+      if (stateEl.textContent !== txt) stateEl.textContent = txt;
+    }
+    // What-If line: only when the sandbox's switch differs from the real plan's.
+    const wi = $('jc_use_wi'), wiTxt = $('jc_use_wi_txt');
+    let wiShown = false;
+    if (wi && wiTxt && exists) {
+      const base = WhatIf.active && WhatIf.session && WhatIf.session.baseline
+        ? WhatIf.session.baseline.budgetBuilder_v1 : null;
+      if (WhatIf.active && !!(base && base.jobChangeOff) !== off) {
+        wiTxt.textContent = 'Only in this what-if. Your real plan has it ' + (off ? 'on.' : 'off.');
+        wiShown = true;
+      }
+    }
+    if (wi) wi.hidden = !wiShown;
+    if (sw) sw.setAttribute('aria-describedby', wiShown ? 'jc_use_state jc_use_wi' : 'jc_use_state');
+    // The Apply note and the take-home note both describe this switch, and the latter lives in the
+    // job-change IIFE, so it is reached through window.
+    const an = $('jc_apply_note');
+    if (an) {
+      const t = effOff ? 'Off. The Tax tab keeps what Apply put there. Switch on at the top to apply again.'
+        : (applied ? 'Edits here reach your budget right away. Press Apply to copy them to the Tax tab.'
+                   : 'Nothing changes until you press it.');
+      if (an.textContent !== t) an.textContent = t;
+    }
+    if (jc && jc.takeHomeNote) jc.takeHomeNote();
+  }
   function bgbBaseAutoFill() {
     bgbCatchupSync();
     // The lock decides, and sync() renders the state either way -- so an UNLOCKED field still
     // gets its note and its drift hint repainted here, which the old early return skipped.
     if (bgbBaseField) bgbBaseField.sync();
-    if (!bgbBaseIsLocked()) return;
-    const mo = bgbResolveBase();
-    // Saves UNCONDITIONALLY, including when the value is unchanged. That looks wasteful and a
-    // `mo !== bgb.baseMonthly` guard was tried -- it broke BUG-0012 and BUG-0040, whose whole
-    // subject is the profile-sync provenance of exactly this paint-autosave ("a paint autosave on
-    // a fresh device stays quiet"). Reducing the app's write volume is a real question, but it is
-    // not this change's question, and smuggling it into a UI commit is how a sync bug gets
-    // reintroduced by something that reads like a tidy-up.
-    if (mo != null) { bgb.baseMonthly = mo; saveBgb(); bgbTotals(); }
+    if (bgbBaseIsLocked()) {
+      const mo = bgbResolveBase();
+      // Saves UNCONDITIONALLY, including when the value is unchanged. That looks wasteful and a
+      // `mo !== bgb.baseMonthly` guard was tried -- it broke BUG-0012 and BUG-0040, whose whole
+      // subject is the profile-sync provenance of exactly this paint-autosave ("a paint autosave on
+      // a fresh device stays quiet"). Reducing the app's write volume is a real question, but it is
+      // not this change's question, and smuggling it into a UI commit is how a sync bug gets
+      // reintroduced by something that reads like a tidy-up.
+      if (mo != null) { bgb.baseMonthly = mo; saveBgb(); bgbTotals(); }
+    }
+    // LAST, on the locked and unlocked exits alike: its status line prints the base resolved above.
+    bgbJobChangeSync();
   }
   window.bgbBaseAutoFill = bgbBaseAutoFill;   // called from render() so the budget base tracks every take-home change
   // Exported for the same reason bgbBaseAutoFill is: the job-change block is a SEPARATE top-level
@@ -16664,6 +17319,17 @@ document.addEventListener('DOMContentLoaded', async () => {
   // because that call site sits in a try/catch it fails silently — the figure computes, the banner
   // never repaints, and nothing appears in the console to say why.
   window.bgbRenderJobChangeBanner = bgbRenderJobChangeBanner;
+  // The job-change switch's two ends. The switch itself lives on the Job change card, which is
+  // the other top-level IIFE, so it reads and writes the flag through these -- always via window,
+  // because a bare-name call across the IIFEs is a ReferenceError.
+  window.bgbJobChangeIsOff = () => !!bgb.jobChangeOff;
+  // Absent unless switched off, so a budget that never touched this saves byte-identical bytes.
+  // Deliberately does NOT re-lock the base: an unlocked, typed base stays typed, and the strip
+  // says so instead of silently discarding it.
+  window.bgbSetJobChangeOff = off => {
+    if (off) bgb.jobChangeOff = true; else delete bgb.jobChangeOff;
+    saveBgb(); bgbBaseAutoFill(); bgbRenderJobChangeBanner();
+  };
   // Kept as a window shim because its two callers (max-out Apply, What-If restore) are declared
   // thousands of lines earlier. RE-LOCK is the honest name: it re-arms tracking by putting the
   // field back on its source, and now says so on screen instead of flipping a hidden boolean.
@@ -16683,9 +17349,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (bgbBaseField) { bgbBaseField.setLocked(true); bgb.baseLocked = true; }
     saveBgb(); bgbBaseAutoFill();
   });
+  { const sw = $('jc_use_switch');
+    if (sw) sw.addEventListener('click', () => window.bgbSetJobChangeOff(sw.getAttribute('aria-checked') === 'true')); }
   _registerSrcHint('bgb_base_hint', () =>
     bgbBaseIsLocked() ? '' : 'Modelling a different income rather than recording one? Use What-If — it keeps your real plan intact.');
   bgbCatchupSync();   // initial visibility (a plan may already be live this session)
+  bgbJobChangeSync();
   if (bgTaxEl) { bgTaxEl.value = bgb.salesTaxPct; bgTaxEl.addEventListener('input', () => { bgb.salesTaxPct = +bgTaxEl.value || 0; saveBgb(); bgbTotals(); }); }
   {
     const ui = $('bgb_alias_ui');
@@ -17131,6 +17800,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     try { if (typeof bgbRenderRoundUp === 'function') bgbRenderRoundUp(); } catch (e) {}
     if (typeof bgbRender === 'function') { try { bgbRender(); } catch (e) {} }
     try { bgbTotals(); } catch (e) {}
+    // The switch's state rides in the bgb blob, so a transition that swaps the blob must repaint it.
+    try { bgbJobChangeSync(); } catch (e) {}
     try { restoreMaxout(); } catch (e) {}
     { const mp = $('mo_periods'); if (mp && !mp.value) mp.value = moPeriodsLeft(); }
     // FIRE fields: always sync from storage (via the same fireApplyPrefsToDom() fireOnOpen()
@@ -18961,6 +19632,21 @@ document.addEventListener('DOMContentLoaded', async () => {
     return mine ? (10000 - (+mine.ratioBps || 0)) / 10000 : 0;
   }
 
+  // TODO-293: the help a pair puts on this shared line (dollars a month), 0 when none. You pay
+  // that much MORE of the bill, so she owes that much less: on a $2,140 Rent split 65/35 with $214
+  // of help she owes 749 - 214 = $535 and your share is $1,605, the plan line's figure.
+  function hhHelpForLine(line) {
+    if (!line || !line.name) return 0;
+    const want = String(line.name).trim().toLowerCase();
+    return hhPairs().filter(p => String(p.joins).trim().toLowerCase() === want).reduce((a, p) => a + (+p.amount || 0), 0);
+  }
+  // What she owes on `amt` of this bill: her share less your help, never below 0 or above the amount.
+  function acPartnerOwedFor(line, amt) {
+    const frac = acSharedPartnerFraction(line);
+    const owed = Math.round(amt * frac * 100) / 100 - hhHelpForLine(line);
+    return Math.max(0, Math.min(amt, Math.round(owed * 100) / 100));
+  }
+
   // Fills the partner field from the preset. NEVER overwrites a figure the user typed: `acPartnerTouched`
   // is set the moment they edit it by hand or press one of the fixed buttons, and from then on
   // this only ever updates the note. A preset that silently corrects a deliberate one-off is
@@ -18983,6 +19669,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       note.hidden = false;
       note.textContent = esc(line.name) + ' is split ' + (mineBps / 100) + '/'
         + (partnerBps / 100) + ' on your shared budget'
+        + (hhHelpForLine(line) > 0 ? ', less your ' + f2(hhHelpForLine(line)) + ' help' : '')
         + (acPartnerTouched ? ' — you have changed this one by hand, so it is left alone.'
                             : ' — filled in from there.');
     }
@@ -18992,7 +19679,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const pw = $('ac_tx_partner_wrap');
     if (pw && pw.style.display === 'none') acPartnerExpand();
     const pi = $('ac_tx_partner');
-    if (pi) pi.value = acMoneyEdit(Math.round(amt * frac * 100) / 100);
+    if (pi) pi.value = acMoneyEdit(acPartnerOwedFor(line, amt));
     acPartnerPct();
   }
 
@@ -21413,8 +22100,13 @@ document.addEventListener('DOMContentLoaded', async () => {
                       ? acSharedPartnerFraction(line) : 0;
       return partner > 0 && partner < 1 ? (1 - partner) : 1;
     };
+    // TODO-293: help you give on a shared bill is part of YOUR share of its plan.
+    const helpOf = sc => {
+      const line = (typeof acSharedLineFor === 'function') ? acSharedLineFor(sc.category || sc.name) : null;
+      return (line && acSharedPartnerFraction(line) > 0) ? hhHelpForLine(line) : 0;
+    };
     rows.forEach(r => {
-      r.planMine = r.planned * mineOf(r.sc);
+      r.planMine = r.planned * mineOf(r.sc) + (r.planned > 0 ? helpOf(r.sc) : 0);
       if (r.n > 0) {
         r.variance = r.mine - r.planMine;
         const tol = Math.max(Math.abs(r.planMine) * SCH_ON_PLAN_PCT, SCH_ON_PLAN_MIN);
@@ -22691,6 +23383,634 @@ document.addEventListener('DOMContentLoaded', async () => {
     ev.preventDefault(); const id = ed.id.replace('cp_edit_', ''); acCashEditId = null; acRenderCashCards();
     const t = document.querySelector('[data-cp-edit="' + id + '"]'); if (t) t.focus();
   });
+  // ---------- Actuals > Reports (metrics R2, slice 1) ----------
+  // The SECOND screen of Actuals (TAB_SCREENS.actuals.reports). One request to GET /api/tracking/report per
+  // view; every figure on screen is that response, arranged. The page never defines spending and never reads
+  // ACT.month: paging months here must not move the month you are logging into. State is in memory only.
+  //
+  // Whole dollars are shown, rounded by largest remainder so the rows add up to the total printed (the exact
+  // cents are in data-cents), and a change is the SHOWN amount minus the SHOWN comparison, so the screen
+  // adds up even though the cents underneath do not round the same way.
+  const RP = { period: 'month', anchor: null, monthAnchor: null, cmp: 'prior', today: null, todayMonth: null, firstTxnOn: null,
+               resp: null, seq: 0, error: false, visible: false, open: {}, liveTimer: null,
+               chart: { cache: new Map(), end: null }, catShown: [] };
+  const RP_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+  // Largest-remainder rounding of integer cents to whole dollars. `target` defaults to the rounded sum; a
+  // caller nested inside an already-rounded parent passes the parent's shown figure so children sum to it.
+  function rpApportion(cents, target) {
+    const sum = cents.reduce((a, b) => a + b, 0);
+    const want = target == null ? Math.round(sum / 100) : target;
+    const out = cents.map(c => Math.floor(c / 100));
+    let need = want - out.reduce((a, b) => a + b, 0);
+    const byRem = cents.map((c, i) => ({ i: i, r: c - out[i] * 100 })).sort((a, b) => (b.r - a.r) || (a.i - b.i));
+    for (let k = 0; need > 0 && byRem.length; k++, need--) out[byRem[k % byRem.length].i] += 1;
+    const byRemAsc = byRem.slice().reverse();
+    for (let k = 0; need < 0 && byRemAsc.length; k++, need++) out[byRemAsc[k % byRemAsc.length].i] -= 1;
+    return out;
+  }
+  const rpUsd = d => (d < 0 ? '−' : '') + '$' + Math.abs(d).toLocaleString('en-US');
+  const rpShift = (m, d) => acMonthShift(m, d);
+  const rpYear = m => +m.slice(0, 4);
+  function rpShort(iso) { return RP_MONTHS[+iso.slice(5, 7) - 1].slice(0, 3) + ' ' + (+iso.slice(8, 10)); }
+  function rpMonthShortYear(m) { return RP_MONTHS[+m.slice(5, 7) - 1].slice(0, 3) + ' ' + m.slice(0, 4); }
+  function rpName(m) {
+    const y = RP.todayMonth ? rpYear(RP.todayMonth) : new Date().getFullYear();
+    return RP_MONTHS[+m.slice(5, 7) - 1] + (rpYear(m) === y ? '' : ' ' + rpYear(m));
+  }
+  const rpIsCurrent = () => RP.todayMonth && (RP.period === 'month' ? RP.anchor === RP.todayMonth : rpYear(RP.anchor) === rpYear(RP.todayMonth));
+  // Part-month comparison applies to the month in progress only. Anywhere else the whole period is compared.
+  const rpBasis = () => (RP.period === 'month' && RP.anchor && RP.anchor === RP.todayMonth && RP.cmp !== 'none') ? 'sameDays' : 'whole';
+  // A year still being logged is never set against a whole earlier year as if the two were alike.
+  const rpYearOpen = () => RP.period === 'year' && !!RP.anchor && !!RP.todayMonth && rpYear(RP.anchor) >= rpYear(RP.todayMonth);
+
+  // The month in progress is compared on the days logged so far (both months cut at the last typed day), but
+  // rows dated after that day still belong to the month: the chart, the month-by-month row and Actuals all show
+  // the WHOLE month. This is that figure, so the cut one is never the only number the screen gives.
+  function rpWhole(resp) {
+    if (rpBasis() !== 'sameDays') return null;
+    const e = (resp.series || []).find(x => x.month === RP.anchor);
+    if (!e || e.spending == null || resp.current.spending.value == null) return null;
+    const cutD = Math.round(resp.current.spending.value / 100), wholeD = Math.round(e.spending / 100);
+    return { cutD: cutD, wholeD: wholeD, cents: e.spending, differs: cutD !== wholeD };
+  }
+  // "Oct 1-20" (or "October 1-20"): a cut window, named by its days.
+  function rpWinLabel(w, long) {
+    const m = RP_MONTHS[+w.from.slice(5, 7) - 1], y = +w.from.slice(0, 4), cy = RP.todayMonth ? rpYear(RP.todayMonth) : y;
+    return (long ? m : m.slice(0, 3)) + ' ' + (+w.from.slice(8, 10)) + '-' + (+w.to.slice(8, 10)) + (y === cy ? '' : ', ' + y);
+  }
+
+  function rpUrl() {
+    const q = ['period=' + RP.period];
+    if (RP.anchor) q.push('anchor=' + RP.anchor);
+    q.push('compare=' + RP.cmp, 'basis=' + (RP.anchor ? rpBasis() : (RP.cmp === 'none' ? 'whole' : 'sameDays')));
+    return '/api/tracking/report?' + q.join('&');
+  }
+
+  // The bucket order is the app's own (TRACK_BUCKETS), then any bucket only the server knows, then the
+  // blank bucket last. Investing is not here at all: it is reported apart.
+  function rpBucketKeys(cur, cmp) {
+    const have = new Set(Object.keys(cur.buckets || {}).concat(cmp ? Object.keys(cmp.buckets || {}) : []));
+    const known = TRACK_BUCKETS.filter(k => have.has(k));
+    const other = Array.from(have).filter(k => known.indexOf(k) < 0 && k !== 'uncategorized').sort();
+    return known.concat(other, have.has('uncategorized') ? ['uncategorized'] : []);
+  }
+  const rpBucketLabel = k => k === 'uncategorized' ? 'Uncategorized' : labelForBucket(k);
+
+  // The first record decides the YTD tab's name: "Since Jun 12" while the year's logging starts late.
+  function rpYtdLabel() {
+    const f = RP.firstTxnOn, ty = RP.todayMonth ? rpYear(RP.todayMonth) : new Date().getFullYear();
+    return (f && +f.slice(0, 4) === ty && f.slice(5) !== '01-01') ? 'Since ' + rpShort(f) : 'Year to date';
+  }
+  function rpPeriodText() {
+    const a = RP.anchor || RP.todayMonth || acNowMonth();
+    if (RP.period === 'month') return acMonthLabel(a);
+    if (RP.period === 'year') return String(rpYear(a));
+    const f = RP.resp && RP.resp.current && RP.resp.current.from;
+    const from = (f && f.slice(0, 4) === a.slice(0, 4) && f.slice(5) !== '01-01') ? rpShort(f) : 'Jan';
+    return from + ' to ' + RP_MONTHS[+a.slice(5, 7) - 1].slice(0, 3) + ' ' + rpYear(a);
+  }
+  // The earliest month a same-month-last-year comparison can start from, by the endpoint's own rule: the
+  // compare window must not begin before the first record.
+  function rpEarliestYoy() {
+    const f = RP.firstTxnOn; if (!f) return null;
+    return rpMonthShortYear(rpShift(f.slice(0, 7), 12 + (+f.slice(8, 10) > 1 ? 1 : 0)));
+  }
+
+  // `plain` drops the "the same days of" lead-in, for places that name the month rather than the cut.
+  // With `resp`, a cut month is named by its days when the whole month is a different figure ("September 1-20").
+  function rpCmpName(plain, resp) {
+    const a = RP.anchor;
+    if (RP.period === 'year') return String(rpYear(a) - 1);
+    if (RP.period === 'ytd') return 'Jan to ' + RP_MONTHS[+a.slice(5, 7) - 1].slice(0, 3) + ' ' + (rpYear(a) - 1);
+    const m = RP.cmp === 'yoy' ? rpShift(a, -12) : rpShift(a, -1);
+    if (!plain && resp && resp.compare && rpBasis() === 'sameDays') { const w = rpWhole(resp); if (w && w.differs) return rpWinLabel(resp.compare, true); }
+    return (!plain && rpBasis() === 'sameDays' ? 'the same days of ' : '') + rpName(m);
+  }
+  function rpNowName(resp) {
+    const cur = resp.current;
+    if (RP.period === 'year') {
+      const y = rpYear(RP.anchor);
+      return rpYearOpen() ? 'Through ' + RP_MONTHS[+RP.anchor.slice(5, 7) - 1] + ' ' + y : String(y);
+    }
+    if (RP.period === 'ytd') return rpPeriodText();
+    const sameDays = rpBasis() === 'sameDays', w = sameDays ? rpWhole(resp) : null;
+    if (w && w.differs) return rpWinLabel(cur, true);
+    let n = rpName(RP.anchor) + (sameDays ? ' so far' : '');
+    if (!sameDays && cur.from > RP.anchor + '-01') n += ', from ' + rpShort(cur.from);
+    return n;
+  }
+
+  // The verdict: one plain sentence, its state, and whether to show the partly-logged pill.
+  function rpVerdict(resp) {
+    const cur = resp.current, d = resp.deltas, sameDays = rpBasis() === 'sameDays';
+    const nowName = rpNowName(resp), cmpName = rpCmpName(false, resp), cmpPlain = rpCmpName(true);
+    const nowD = Math.round(cur.spending.value / 100);
+    const amt = rpUsd(nowD);
+    const partialPill = cur.partial && !(RP.period === 'month' && sameDays);
+    const cmpPartial = !!(resp.compare && resp.compare.partial) && !sameDays;
+    if (RP.cmp === 'none') return { state: 'solo', text: nowName + ': ' + amt + '.', pill: partialPill };
+    // A past month that is only partly logged has no fair comparison with anything, whatever the endpoint can subtract.
+    if (RP.period === 'month' && !sameDays && cur.partial) {
+      return { state: 'partial', text: nowName + ': ' + amt + ' logged. Only partly logged, so it is not compared.', pill: true, noCmp: true };
+    }
+    if (!d) {
+      const r = resp.reason;
+      if (r === 'beforeTracking') {
+        let t = 'No ' + cmpPlain + ' to compare with: logging began ' + rpShort(resp.coverage.firstTxnOn) + ', ' + resp.coverage.firstTxnOn.slice(0, 4) + '.';
+        if (RP.cmp === 'yoy' && RP.period === 'month' && rpEarliestYoy()) t += ' Same-month comparisons start ' + rpEarliestYoy() + '.';
+        return { state: 'withheld', text: nowName + ': ' + amt + '. ' + t, pill: partialPill, noCmp: true };
+      }
+      if (r === 'comparePartial') {
+        const empty = !resp.compare || resp.compare.spending.value == null;
+        return { state: 'withheld', text: nowName + ': ' + amt + '. ' + cmpPlain + (empty ? ' had nothing logged' : ' was only partly logged') + ', so there is no fair comparison.', pill: false, noCmp: true };
+      }
+      if (r === 'fundFold') return { state: 'withheld', text: nowName + ': ' + amt + '. Sinking-fund moves make a part-month comparison unreliable.', pill: false, noCmp: true };
+      return { state: 'withheld', text: nowName + ': not enough logged yet to compare fairly.', pill: false, noCmp: true };
+    }
+    if (d.spending.value == null) {
+      return { state: 'nodata', text: nowName + ': ' + amt + '. Nothing logged in ' + cmpPlain + ' to compare with.', pill: partialPill, noCmp: true };
+    }
+    const cmpD = Math.round(resp.compare.spending.value / 100);
+    // Part of a year against a whole one is not a "less" or a "more": say both figures and stop there.
+    if (rpYearOpen()) {
+      return { state: 'unfair', text: nowName + ': ' + amt + '. All of ' + cmpPlain + ': ' + rpUsd(cmpD) + '.', pill: partialPill, noDelta: true,
+        note: 'Part of a year against a whole year; use ' + rpYtdLabel() + ' for a fair comparison.' };
+    }
+    const diff = nowD - cmpD;
+    const showPct = sameDays || (!cur.partial && !cmpPartial);
+    const bp = d.spending.pctBp;
+    let how;
+    if (diff === 0) how = 'the same as';
+    else if (showPct && bp != null && Math.round(Math.abs(bp) / 100) >= 1) how = Math.round(Math.abs(bp) / 100) + '% ' + (diff > 0 ? 'more' : 'less') + ' than';
+    else how = rpUsd(Math.abs(diff)) + ' ' + (diff > 0 ? 'more' : 'less') + ' than';
+    let t = nowName + ': ' + amt + ', ' + how + ' ' + cmpName + '.';
+    if (cmpPartial && RP.period === 'month') t += ' ' + cmpPlain + ' was only partly logged, so there is no percentage.';
+    return { state: 'ok', text: t, pill: partialPill, showPct: showPct };
+  }
+
+  function rpSubLine(resp) {
+    const cur = resp.current, parts = [];
+    const yr = RP.period !== 'month' || rpYear(cur.to) !== rpYear(RP.todayMonth || cur.to);
+    // A year in progress ends today in words, not on its December 31.
+    const to = rpYearOpen() && resp.today < cur.to ? resp.today : cur.to;
+    parts.push(rpShort(cur.from) + ' to ' + rpShort(to) + (yr ? ', ' + to.slice(0, 4) : ''));
+    const w = rpWhole(resp);
+    if (w && w.differs) {
+      const extra = w.wholeD - w.cutD;
+      parts.push('All of ' + RP_MONTHS[+RP.anchor.slice(5, 7) - 1] + ' so far: ' + rpUsd(w.wholeD)
+        + ' (' + (extra > 0 ? 'incl. ' + rpUsd(extra) : 'net ' + rpUsd(extra)) + ' dated after ' + rpShort(cur.to) + ')');
+    }
+    if (cur.pending && cur.pending.count > 0) parts.push('incl. ' + rpUsd(Math.round(cur.pending.value / 100)) + ' pending (' + cur.pending.count + ')');
+    const ps = cur.spending.partnerShare;
+    if (ps) parts.push(rpUsd(Math.round(ps / 100)) + ' partner share, not counted');
+    if (rpIsCurrent() && resp.asOf) {
+      const days = Math.round((Date.parse(resp.today + 'T00:00:00Z') - Date.parse(resp.asOf + 'T00:00:00Z')) / 86400000);
+      parts.push('Logged through ' + rpShort(resp.asOf) + (days > 0 ? ' · ' + days + (days === 1 ? ' day ago' : ' days ago') : ''));
+    }
+    return parts.join(' · ');
+  }
+
+  // ---- painting ----
+  // A control that hides or replaces itself (This month, Try again) must not drop keyboard focus onto the page.
+  function rpKeepFocus(ae) {
+    if (!ae || ae === document.body || !RP.visible) return;
+    if (ae.isConnected && !ae.hidden && !ae.closest('[hidden]')) return;
+    const cur = document.activeElement; if (cur && cur !== ae && cur !== document.body) return;   // a repaint already put focus back
+    const same = ae.dataset && ae.dataset.rpToggle ? document.querySelector('[data-rp-toggle="' + ae.dataset.rpToggle + '"]') : null;
+    const to = same || $('rp_prev'); if (to) to.focus({ preventScroll: true });
+  }
+  function rpPaintControls() {
+    const ae = document.activeElement, isMonth = RP.period === 'month';
+    document.querySelectorAll('[data-rp-period]').forEach(b => {
+      const on = b.dataset.rpPeriod === RP.period;
+      b.setAttribute('aria-selected', on ? 'true' : 'false'); b.tabIndex = on ? 0 : -1;
+    });
+    const ytd = $('rp_tab_ytd'); if (ytd) ytd.textContent = rpYtdLabel();
+    const body = $('rp_body'); if (body) body.setAttribute('aria-labelledby', 'rp_tab_' + RP.period);
+    $('rp_label').textContent = rpPeriodText();
+    const unit = isMonth ? 'month' : 'year';
+    $('rp_prev').setAttribute('aria-label', 'Previous ' + unit);
+    $('rp_next').setAttribute('aria-label', 'Next ' + unit);
+    const a = RP.anchor, first = RP.firstTxnOn;
+    const atEarliest = !!(a && first && (isMonth ? a <= first.slice(0, 7) : rpYear(a) <= +first.slice(0, 4)));
+    const atNow = !!(a && RP.todayMonth && (isMonth ? a >= RP.todayMonth : rpYear(a) >= rpYear(RP.todayMonth)));
+    $('rp_prev').setAttribute('aria-disabled', atEarliest || !a ? 'true' : 'false');
+    $('rp_next').setAttribute('aria-disabled', atNow || !a ? 'true' : 'false');
+    const now = $('rp_now'); now.textContent = isMonth ? 'This month' : 'This year'; now.hidden = !a || atNow;
+    const cmpYoy = document.querySelector('[data-rp-cmp="yoy"]'), cmpPrior = document.querySelector('[data-rp-cmp="prior"]');
+    if (cmpYoy) cmpYoy.hidden = !isMonth;
+    if (cmpPrior) cmpPrior.textContent = isMonth ? 'vs previous' : 'vs ' + (rpYear(a || RP.todayMonth || acNowMonth()) - 1);
+    document.querySelectorAll('[data-rp-cmp]').forEach(b => b.setAttribute('aria-pressed', b.dataset.rpCmp === RP.cmp ? 'true' : 'false'));
+    const note = $('rp_cmpnote'), r = RP.resp;
+    const show = !!(r && !RP.error && RP.cmp === 'yoy' && isMonth && !r.compareAvailable && r.reason === 'beforeTracking');
+    note.hidden = !show;
+    note.textContent = show ? 'Needs 12+ months of history' + (rpEarliestYoy() ? ' (earliest ' + rpEarliestYoy() + ')' : '') + '.' : '';
+    rpKeepFocus(ae);
+  }
+
+  function rpPaintBusy(on) {
+    const body = $('rp_body'); if (body) body.setAttribute('aria-busy', on ? 'true' : 'false');
+  }
+
+  function rpAnnounce(text) {
+    clearTimeout(RP.liveTimer);
+    RP.liveTimer = setTimeout(() => { const l = $('rp_live'); if (l) l.textContent = text; }, 400);
+  }
+
+  // A hidden table keeps no figures: nothing stale for a screen reader, a find-in-page or a test to read.
+  function rpClearTable() {
+    $('rp_buckets').querySelectorAll('tbody').forEach(n => n.remove());
+    $('rp_foot_rows').innerHTML = ''; RP.catShown = [];
+  }
+  function rpPaintResult() {
+    const ae = document.activeElement;
+    rpPaintResultInner();
+    rpKeepFocus(ae);
+  }
+  function rpPaintResultInner() {
+    const v = $('rp_verdict'), tbl = $('rp_buckets'), wrap = tbl.parentNode;
+    const paint = (state, cents, sentence, sub, extra, whole) => {
+      v.dataset.rpState = state; v.dataset.cents = cents == null ? '' : String(cents);
+      if (whole) v.dataset.wholeCents = String(whole); else delete v.dataset.wholeCents;
+      v.innerHTML = '<p class="rp-sentence" id="rp_sentence">' + esc(sentence) + '</p><p class="rp-sub" id="rp_sub">' + esc(sub) + '</p>' + (extra || '');
+    };
+    if (RP.error) {
+      v.dataset.rpState = 'error'; v.dataset.cents = ''; delete v.dataset.wholeCents;
+      v.innerHTML = '<div class="warn-box" role="alert">Could not load the report. Your entries are safe; this is only the view.</div>'
+        + '<button type="button" class="seed-btn" data-rp-retry>Try again</button>';
+      wrap.hidden = true; rpClearTable(); rpPaintChart(); rpNoMoved(); rpAnnounce('Could not load the report.'); return;
+    }
+    const resp = RP.resp;
+    if (!resp) { wrap.hidden = true; rpClearTable(); rpPaintChart(); rpNoMoved(); return; }
+    const cur = resp.current;
+    rpPaintChart();
+    if (cur.spending.value == null) {
+      const never = !resp.coverage.firstTxnOn;
+      const text = never ? 'Nothing logged yet.' : 'Nothing logged for ' + rpPeriodText() + '.';
+      paint('empty', null, text, never ? 'Add your first purchase under Log it on Your month, and this report fills in.'
+        : 'Spending you log in Your month shows up here, by bucket, against the period before it.',
+        '<button type="button" class="seed-btn" data-rp-gomonth>Go to Your month</button>');
+      wrap.hidden = true; rpClearTable(); rpNoMoved(); rpAnnounce(text); return;
+    }
+    const vd = rpVerdict(resp), whole = rpWhole(resp);
+    paint(vd.state, cur.spending.value, vd.text, rpSubLine(resp),
+      (vd.note ? '<p class="rp-sub rp-note" id="rp_note">' + esc(vd.note) + '</p>' : '')
+      + (vd.pill ? '<span class="sf-pace under" data-rp-partial>◐ Partly logged</span>' : ''), whole && whole.differs ? whole.cents : null);
+    rpAnnounce(vd.text);
+    rpPaintTable(resp, vd);
+    rpPaintMoved(resp, vd);
+    wrap.hidden = false;
+  }
+
+  function rpPctText(bp, nowC, cmpC, has, show) {
+    if (!show) return '—';
+    if (!has || cmpC === 0) return nowC > 0 ? 'new' : '—';     // new = nothing there before; a NEGATIVE base is not "nothing"
+    if (cmpC < 0 || bp == null) return '—';
+    const p = Math.round(Math.abs(bp) / 100);
+    return (bp < 0 ? '−' : '+') + p + '%';
+  }
+  // glyph + sign + word, so the direction never rests on a colour; the glyph is decoration for a screen reader.
+  function rpChange(nowD, cmpD) {
+    const diff = nowD - cmpD;
+    if (diff === 0) return { html: 'no change', cls: 'same' };
+    return { html: '<span aria-hidden="true">' + (diff > 0 ? '▲' : '▼') + '</span> ' + (diff > 0 ? '+' : '−') + '$'
+      + Math.abs(diff).toLocaleString('en-US') + (diff > 0 ? ' more' : ' less'), cls: diff > 0 ? 'more' : 'less' };
+  }
+
+  function rpPaintTable(resp, vd) {
+    const tbl = $('rp_buckets');
+    const cur = resp.current, cmp = (vd.noCmp ? null : resp.compare), d = (vd.noCmp ? null : resp.deltas);
+    tbl.classList.toggle('rp-nocmp', !cmp);
+    // Columns are named by what they hold: the days a month in progress is cut at, the span of a year in progress.
+    const sameDays = rpBasis() === 'sameDays', yearOpen = rpYearOpen();
+    const nth = tbl.querySelector('th.rp-c-now'), cth = tbl.querySelector('th.rp-c-cmp');
+    if (nth) nth.textContent = sameDays ? rpWinLabel(cur) : (yearOpen ? 'Through ' + RP_MONTHS[+RP.anchor.slice(5, 7) - 1].slice(0, 3) + ' ' + rpYear(RP.anchor) : 'This period');
+    if (cth) cth.textContent = !cmp ? 'Compared with' : (sameDays ? rpWinLabel(cmp) : (yearOpen ? 'All of ' + rpCmpName(true) : rpCmpName(true)));
+    tbl.querySelectorAll('tbody').forEach(n => n.remove());
+    RP.catShown = [];
+    const foot = $('rp_foot_rows'); foot.innerHTML = '';
+    const keys = rpBucketKeys(cur, cmp);
+    const val = (w, k) => (w && w.buckets[k] ? w.buckets[k].value : 0);
+    const nowC = keys.map(k => val(cur, k)), cmpC = keys.map(k => val(cmp, k));
+    const nowD = rpApportion(nowC, Math.round(cur.spending.value / 100));
+    const cmpD = cmp ? rpApportion(cmpC, Math.round(cmp.spending.value / 100)) : keys.map(() => 0);
+    const posTotal = nowC.reduce((a, c) => a + Math.max(0, c), 0) || 1;
+    const showPct = !!cmp && vd.showPct !== false;
+    const cell = (cls, cents, html) => '<td class="num ' + cls + '"' + (cents == null ? '' : ' data-cents="' + cents + '"') + '>' + html + '</td>';
+    const cmpCells = (ndol, cdol, ncents, ccents, bp, has) => {
+      if (!cmp) return '';
+      const ch = vd.noDelta ? { html: '—', cls: 'none' } : rpChange(ndol, cdol), pct = vd.noDelta ? '—' : rpPctText(bp, ncents, ccents, has, showPct);
+      const from = 'from ' + rpUsd(cdol) + (pct !== '—' ? ' · ' + pct : '');
+      return cell('rp-c-cmp', ccents, rpUsd(cdol))
+        + '<td class="num rp-c-chg rp-chg" data-rp-change="' + ch.cls + '">' + ch.html + '<span class="rp-from">' + esc(from) + '</span></td>'
+        + '<td class="num rp-c-pct">' + esc(pct) + '</td>';
+    };
+    const delta = k => (d && d.buckets && d.buckets[k]) || null;
+    const tbodies = keys.map((k, i) => {
+      const cats = rpCategoryRows(resp, k, cmp);
+      const catNow = rpApportion(cats.map(c => c.nowC), nowD[i]);
+      const catCmp = cmp ? rpApportion(cats.map(c => c.cmpC), cmpD[i]) : cats.map(() => 0);
+      const open = !!RP.open[k], id = 'rp_cats_' + i;
+      const catIds = cats.map((c, j) => id + '_' + j).join(' ');
+      const hasCmp = !!(cmp && cmp.buckets[k]);
+      const share = Math.max(0, Math.round(Math.max(0, nowC[i]) / posTotal * 100));
+      let h = '<tbody data-rp-bucket="' + esc(k) + '" data-cents="' + nowC[i] + '">'
+        + '<tr class="rp-bk"><th scope="row"><button type="button" class="rp-bk-btn" data-rp-toggle="' + esc(k) + '" aria-expanded="' + (open ? 'true' : 'false') + '" aria-controls="' + catIds + '">' + esc(rpBucketLabel(k)) + '</button>'
+        + '<span class="rp-bar" aria-hidden="true"><i style="width:' + share + '%;background:' + categoryColor(k) + '"></i></span></th>'
+        + cell('rp-c-now', nowC[i], rpUsd(nowD[i])) + cmpCells(nowD[i], cmpD[i], nowC[i], cmpC[i], delta(k) && delta(k).pctBp, hasCmp) + '</tr>';
+      h += cats.map((c, j) => {
+        RP.catShown.push({ bucket: k, bucketLabel: rpBucketLabel(k), category: c.category, nowD: catNow[j], cmpD: catCmp[j], chgC: c.nowC - c.cmpC, n: c.nowN, rowId: id + '_' + j });
+        const dr = d && d.rows ? d.rows.find(r => ((r.bucket == null ? 'uncategorized' : r.bucket) === k) && r.category === c.category) : null;
+        return '<tr class="rp-cat" data-rp-cat="' + esc(c.category == null ? '' : c.category) + '" id="' + id + '_' + j + '"' + (open ? '' : ' hidden') + '>'
+          + '<th scope="row">' + esc(c.category == null ? 'No category' : c.category) + '</th>'
+          + cell('rp-c-now', c.nowC, rpUsd(catNow[j])) + cmpCells(catNow[j], catCmp[j], c.nowC, c.cmpC, dr && dr.pctBp, c.hasCmp) + '</tr>';
+      }).join('');
+      return h + '</tbody>';
+    });
+    foot.insertAdjacentHTML('beforebegin', tbodies.join(''));
+    // Total, then the two lines that are NOT in it, muted beneath.
+    const totD = Math.round(cur.spending.value / 100), cmpTot = cmp ? Math.round(cmp.spending.value / 100) : 0;
+    const dt = d && d.spending;
+    let f = '<tr id="rp_total" data-cents="' + cur.spending.value + '"><th scope="row">Total spending</th>'
+      + cell('rp-c-now', cur.spending.value, rpUsd(totD)) + cmpCells(totD, cmpTot, cur.spending.value, cmp ? cmp.spending.value : 0, dt && dt.pctBp, !!cmp) + '</tr>';
+    const aside = (id, label, w, field) => {
+      const v = w && w[field] && w[field].value != null ? w[field].value : null;
+      const c = cmp && cmp[field] && cmp[field].value != null ? cmp[field].value : null;
+      if (!v && !c) return '';
+      return '<tr class="rp-aside" id="' + id + '"><th scope="row">' + label + '</th>'
+        + cell('rp-c-now', v == null ? 0 : v, rpUsd(Math.round((v || 0) / 100)))
+        + (cmp ? cell('rp-c-cmp', c == null ? 0 : c, rpUsd(Math.round((c || 0) / 100))) + '<td class="rp-c-chg"></td><td class="rp-c-pct"></td>' : '') + '</tr>';
+    };
+    f += aside('rp_invested', 'Invested (counted apart)', cur, 'invested');
+    const ps = cur.spending.partnerShare, cps = cmp ? cmp.spending.partnerShare : null;
+    if (ps || cps) {
+      f += '<tr class="rp-aside" id="rp_partner"><th scope="row">Partner’s share (not in the total)</th>'
+        + cell('rp-c-now', ps || 0, rpUsd(Math.round((ps || 0) / 100)))
+        + (cmp ? cell('rp-c-cmp', cps || 0, rpUsd(Math.round((cps || 0) / 100))) + '<td class="rp-c-chg"></td><td class="rp-c-pct"></td>' : '') + '</tr>';
+    }
+    foot.innerHTML = f;
+  }
+
+  // (bucket, category) rows for one bucket, current and comparison side by side.
+  function rpCategoryRows(resp, k, cmp) {
+    const keyOf = r => (r.bucket == null ? 'uncategorized' : r.bucket);
+    const map = new Map();
+    resp.current.rows.filter(r => keyOf(r) === k).forEach(r => map.set(r.category, { category: r.category, nowC: r.value, nowN: r.n || 0, cmpC: 0, hasCmp: false }));
+    if (cmp) cmp.rows.filter(r => keyOf(r) === k).forEach(r => {
+      const e = map.get(r.category) || { category: r.category, nowC: 0, nowN: 0, cmpC: 0, hasCmp: false };
+      e.cmpC = r.value; e.hasCmp = true; map.set(r.category, e);
+    });
+    return Array.from(map.values()).sort((a, b) => (b.nowC - a.nowC) || String(a.category).localeCompare(String(b.category)));
+  }
+
+  // ---- the 12-month chart ----
+  const RP_COVER_WORD = { complete: 'fully logged', partial: 'partly logged', none: 'not logged' };
+  const rpMonthFull = m => RP_MONTHS[+m.slice(5, 7) - 1] + ' ' + m.slice(0, 4);
+  // A month is drawn as a bar only when something was logged in it. Not logged is a dash, never a $0 bar.
+  const rpIsBar = e => e.spending != null && e.coverage !== 'none';
+  const rpPct = x => String(Math.round(x * 1000) / 1000);
+
+  // Which months to draw. The endpoint's series ends at the anchor, so stepping back inside the months
+  // already on screen would slide the whole chart one column. The window holds still while the anchor stays
+  // inside it and moves only when the anchor leaves it; Year and YTD always read "ending at the anchor".
+  function rpChartMonths() {
+    const ch = RP.chart, a = RP.anchor, first = RP.firstTxnOn ? RP.firstTxnOn.slice(0, 7) : null;
+    if (!a || !first) return [];
+    const inside = RP.period === 'month' && ch.end && a <= ch.end && a >= rpShift(ch.end, -11);
+    if (!inside) ch.end = a;
+    const out = [];
+    for (let i = 11; i >= 0; i--) { const m = rpShift(ch.end, -i); if (m >= first) out.push(m); }
+    return out;
+  }
+
+  function rpPaintChart() {
+    const slot = $('rp_chart_slot'); if (!slot) return;
+    if (RP.error || !RP.resp) { slot.innerHTML = ''; return; }
+    const months = rpChartMonths();
+    if (!months.length) { slot.innerHTML = ''; return; }
+    const data = months.map(m => RP.chart.cache.get(m));
+    if (data.some(e => !e)) return;                         // the response that fills the gap repaints
+    const a = RP.anchor, isMonth = RP.period === 'month', n = months.length;
+    const sel = m => isMonth ? m === a : (rpYear(m) === rpYear(a) && m <= a);
+    const vals = data.filter(rpIsBar).map(e => e.spending);
+    const pos = Math.max(0, ...vals), neg = Math.max(0, ...vals.map(v => -v));
+    const range = (pos + neg) || 1, zero = neg / range * 100;      // zero line, % up the track
+    const complete = data.filter(e => e.coverage === 'complete' && e.spending != null);
+    const avgC = complete.length >= 2 ? Math.round(complete.reduce((t, e) => t + e.spending, 0) / complete.length) : null;
+    const soFar = e => e.month === RP.todayMonth ? ' so far' : '';          // the month in progress is not finished
+    const tip = e => rpMonthFull(e.month) + ': ' + (rpIsBar(e) ? rpUsd(Math.round(e.spending / 100)) + soFar(e) + ', ' + RP_COVER_WORD[e.coverage] : 'not logged');
+    const ae = document.activeElement;
+    const keep = ae && ae.classList && ae.classList.contains('rp-col') && slot.contains(ae) ? ae.dataset.month : null;
+    const picked = data.filter(e => sel(e.month));
+    const rov = keep && months.indexOf(keep) >= 0 ? keep : (picked.length ? picked[picked.length - 1].month : months[n - 1]);
+    const wasOpen = !!(slot.querySelector('#rp_months') && slot.querySelector('#rp_months').open);
+    const range12 = n > 1 ? rpMonthShortYear(months[0]) + ' to ' + rpMonthShortYear(months[n - 1]) : rpMonthShortYear(months[0]);
+    const cur = data.find(e => e.month === a);
+    const readout = isMonth && cur ? rpMonthFull(a) + ': ' + (rpIsBar(cur) ? rpUsd(Math.round(cur.spending / 100)) + soFar(cur) : 'not logged') : '';
+    // Under a year of history only the tracked months are drawn (wider columns, left-aligned); the caption says why.
+    const short = n < 12, cap = 'Spending by month' + (n > 1 ? ', ' + range12 : '') + (short ? '. Tracking began ' + rpMonthShortYear(RP.firstTxnOn.slice(0, 7)) : '');
+    let h = '<div class="rp-chartblock">'
+      + '<div class="rp-charthead"><p class="rp-cap">' + esc(cap) + '</p><p class="rp-readout" aria-hidden="true">' + esc(readout) + '</p></div>'
+      + '<div id="rp_chart" class="rp-chart' + (short ? ' is-short' : '') + '" style="--rp-n:' + n + '" role="group" aria-label="' + esc('Spending by month, ' + range12 + '. Arrow keys move between months; Enter shows that month.') + '">'
+      + '<div class="rp-overlay" aria-hidden="true"><i class="rp-base" style="bottom:' + rpPct(zero) + '%"></i>'
+      + (avgC == null ? '' : '<i class="rp-avg" id="rp_avg" data-cents="' + avgC + '" data-n="' + complete.length + '" style="bottom:' + rpPct(zero + avgC / range * 100) + '%"></i>') + '</div>';
+    data.forEach((e, i) => {
+      const bar = rpIsBar(e), on = sel(e.month), mi = +e.month.slice(5, 7) - 1;
+      let mark;
+      if (!bar) mark = '<i class="rp-dash" style="bottom:calc(' + rpPct(zero) + '% - 1px)"></i>';
+      else {
+        const hh = Math.abs(e.spending) / range * 100, ng = e.spending < 0;
+        mark = '<i class="rp-cbar' + (ng ? ' is-neg' : '') + '" style="bottom:' + rpPct(ng ? zero - hh : zero) + '%;height:' + rpPct(hh) + '%"></i>';
+      }
+      h += '<button type="button" class="rp-col" data-month="' + e.month + '" data-coverage="' + esc(e.coverage) + '" data-cents="' + (bar ? e.spending : '') + '"'
+        + ' aria-pressed="' + (on ? 'true' : 'false') + '" tabindex="' + (e.month === rov ? 0 : -1) + '"'
+        + ' title="' + esc(tip(e)) + '" aria-label="' + esc(tip(e)) + '">'
+        + '<span class="rp-track">' + mark + '</span>'
+        + '<span class="rp-mlab" aria-hidden="true"><span class="rp-m3">' + RP_MONTHS[mi].slice(0, 3) + '</span><span class="rp-m1">' + RP_MONTHS[mi][0] + '</span></span></button>';
+    });
+    h += '</div><ul class="rp-legend" aria-label="Key">'
+      + '<li><span class="rp-sw" aria-hidden="true"></span>Fully logged</li>'
+      + (data.some(e => e.coverage === 'partial') ? '<li><span class="rp-sw is-partial" aria-hidden="true"></span>Partly logged</li>' : '')
+      + (data.some(e => !rpIsBar(e)) ? '<li><span class="rp-sw is-none" aria-hidden="true"></span>Not logged</li>' : '')
+      + (avgC == null ? '' : '<li><span class="rp-sw is-avg" aria-hidden="true"></span>avg of ' + complete.length + ' complete months: ' + esc(rpUsd(Math.round(avgC / 100))) + '</li>')
+      + '</ul>'
+      + '<details id="rp_months"' + (wasOpen ? ' open' : '') + '><summary>Month by month</summary><div class="rp-tablewrap"><table class="res-table">'
+      + '<caption class="sr-only">Spending and how fully it was logged, by month</caption>'
+      + '<thead><tr><th scope="col">Month</th><th scope="col" class="num">Spending</th><th scope="col">Logging</th></tr></thead><tbody>'
+      + data.map(e => '<tr data-month="' + e.month + '" data-coverage="' + esc(e.coverage) + '" data-cents="' + (rpIsBar(e) ? e.spending : '') + '"' + (isMonth && e.month === a ? ' aria-current="true"' : '') + '>'
+        + '<th scope="row">' + esc(rpMonthFull(e.month) + (e.month === RP.todayMonth ? ' (so far)' : '')) + '</th><td class="num">' + (rpIsBar(e) ? esc(rpUsd(Math.round(e.spending / 100))) : '&mdash;') + '</td>'
+        + '<td>' + esc((RP_COVER_WORD[e.coverage] || 'not logged').replace(/^./, c => c.toUpperCase())) + '</td></tr>').join('')
+      + '</tbody></table></div></details></div>';
+    slot.innerHTML = h;
+    if (keep) { const back = slot.querySelector('.rp-col[data-month="' + keep + '"]'); if (back) back.focus({ preventScroll: true }); }
+  }
+
+  // ---- What moved: the biggest category changes, read off the table that is already on screen ----
+  const rpNoMoved = () => { const s = $('rp_moved_slot'); if (s) s.innerHTML = ''; };
+  function rpPaintMoved(resp, vd) {
+    const slot = $('rp_moved_slot'); if (!slot) return;
+    if (vd.noCmp || vd.noDelta || !resp.deltas || RP.cmp === 'none' || !RP.catShown.length) { slot.innerHTML = ''; return; }
+    const chg = r => r.nowD - r.cmpD;
+    const nameOf = r => r.category == null ? 'No category' : r.category;
+    const tie = (a, b) => String(a.bucketLabel + nameOf(a)).localeCompare(String(b.bucketLabel + nameOf(b)));
+    const moved = RP.catShown.filter(r => chg(r) !== 0);
+    const up = moved.filter(r => chg(r) > 0).sort((a, b) => (chg(b) - chg(a)) || (b.chgC - a.chgC) || tie(a, b)).slice(0, 3);
+    const down = moved.filter(r => chg(r) < 0).sort((a, b) => (chg(a) - chg(b)) || (a.chgC - b.chgC) || tie(a, b)).slice(0, 3);
+    const txns = c => c === 0 ? 'no txns' : c + (c === 1 ? ' txn' : ' txns');
+    const row = r => {
+      const c = chg(r);
+      return '<li><button type="button" class="rp-mv" data-rp-goto="' + esc(r.rowId) + '" data-rp-gobucket="' + esc(r.bucket) + '" data-bucket="' + esc(r.bucket) + '" data-category="' + esc(r.category == null ? '' : r.category) + '" data-change="' + c + '" aria-controls="' + esc(r.rowId) + '">'
+        + '<span class="rp-mv-name"><span class="rp-mv-b">' + esc(r.bucketLabel) + '<span aria-hidden="true"> &middot;</span></span> ' + esc(nameOf(r)) + '</span>'
+        + '<span class="rp-mv-chg"><span aria-hidden="true">' + (c > 0 ? '▲' : '▼') + '</span> ' + rpUsd(Math.abs(c)) + (c > 0 ? ' more' : ' less') + ' <span class="rp-mv-n">(' + txns(r.n) + ')</span></span></button></li>';
+    };
+    const group = (id, title, list, none) => '<div id="' + id + '"><h4>' + title + '</h4>' + (list.length ? '<ul>' + list.map(row).join('') + '</ul>' : '<p class="rp-moved-none">' + none + '</p>') + '</div>';
+    slot.innerHTML = '<section id="rp_moved" class="rp-moved" aria-labelledby="rp_moved_h"><h3 id="rp_moved_h">What moved</h3>'
+      + '<p class="mini muted rp-moved-sub">Compared with ' + esc(rpCmpName(true)) + '. Select a row to see it in the table above.</p>'
+      + (up.length + down.length === 0 ? '<p class="rp-moved-none">Nothing moved by more than $1.</p>'
+        : '<div class="rp-moved-cols">' + group('rp_moved_up', 'Moved up', up, 'Nothing moved up.') + group('rp_moved_down', 'Moved down', down, 'Nothing moved down.') + '</div>')
+      + '</section>';
+  }
+  function rpGotoCategory(rowId, k) {
+    const row = $(rowId), tb = row && row.closest('tbody'); if (!row || !tb) return;
+    const btn = tb.querySelector('.rp-bk-btn');
+    RP.open[k] = true; btn.setAttribute('aria-expanded', 'true');
+    tb.querySelectorAll('.rp-cat').forEach(r => { r.hidden = false; });
+    btn.focus({ preventScroll: true });
+    row.scrollIntoView({ block: 'center', behavior: (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) ? 'auto' : 'smooth' });
+    row.classList.add('rp-hit'); setTimeout(() => row.classList.remove('rp-hit'), 1200);
+  }
+
+  // ---- loading ----
+  // The first look: the current month once there is enough of it to say something (the last typed entry is on
+  // or after the 7th), otherwise the latest month that has anything in it. Never a month with nothing in it
+  // while another month has rows. `resp.series` names the months with rows (coverage `none` = no rows).
+  function rpDefaultAnchor(resp) {
+    const tm = resp.today.slice(0, 7), asOf = resp.asOf;
+    const day = (asOf && asOf.slice(0, 7) === tm) ? +asOf.slice(8, 10) : 0;
+    if (!asOf || day >= 7) return tm;
+    const has = (resp.series || []).filter(e => e.spending != null && e.coverage !== 'none');
+    const prev = rpShift(tm, -1);
+    if (has.some(e => e.month === prev)) return prev;
+    const typed = has.filter(e => e.humanDays > 0), pool = typed.length ? typed : has;
+    return pool.length ? pool.map(e => e.month).sort().pop() : tm;
+  }
+  async function rpLoad() {
+    const my = ++RP.seq;
+    rpPaintBusy(true);
+    try {
+      let resp = await getJSON(rpUrl());
+      if (my !== RP.seq) return;
+      if (!RP.anchor) {
+        RP.today = resp.today; RP.todayMonth = resp.today.slice(0, 7);
+        RP.anchor = rpDefaultAnchor(resp);
+        if (RP.anchor !== RP.todayMonth) { resp = await getJSON(rpUrl()); if (my !== RP.seq) return; }
+      }
+      RP.today = resp.today; RP.todayMonth = resp.today.slice(0, 7);
+      RP.firstTxnOn = resp.coverage.firstTxnOn;
+      (resp.series || []).forEach(e => RP.chart.cache.set(e.month, e));
+      RP.resp = resp; RP.error = false;
+    } catch (e) {
+      if (my !== RP.seq) return;
+      RP.error = true;
+    }
+    rpPaintBusy(false);
+    rpPaintControls();
+    rpPaintResult();
+  }
+
+  function rpUpdate(mut) {
+    if (!RP.anchor) return;
+    mut();
+    rpPaintControls();
+    rpPaintChart();
+    rpLoad();
+  }
+  function rpStep(dir) {
+    rpUpdate(() => {
+      const next = rpShift(RP.anchor, dir * (RP.period === 'month' ? 1 : 12));
+      RP.anchor = next > RP.todayMonth ? RP.todayMonth : next;
+    });
+  }
+  function rpSetPeriod(p) {
+    if (p === RP.period || !RP.anchor) return;
+    rpUpdate(() => {
+      if (RP.period === 'month') RP.monthAnchor = RP.anchor;        // Month -> Year -> Month comes back to the month you were on
+      RP.period = p;
+      if (p !== 'month') {
+        if (RP.cmp === 'yoy') RP.cmp = 'prior';
+        // Year to date means up to now: the current year's report runs through the current month, a past
+        // year's through its December.
+        RP.anchor = rpYear(RP.anchor) < rpYear(RP.todayMonth) ? rpYear(RP.anchor) + '-12' : RP.todayMonth;
+      } else if (RP.monthAnchor) RP.anchor = RP.monthAnchor;
+    });
+  }
+
+  // Called by applyScreens() whenever a screen is shown: fetch on the transition into Reports, never on
+  // the many incidental re-renders of the strip.
+  window.__onScreenShown = function (tab, key) {
+    const on = tab === 'actuals' && key === 'reports';
+    if (on && !RP.visible) { RP.visible = true; RP.chart = { cache: new Map(), end: null }; rpPaintControls(); rpLoad(); }
+    else if (!on && tab === 'actuals') RP.visible = false;
+  };
+  window.__rp = { state: RP, apportion: rpApportion, defaultAnchor: rpDefaultAnchor };
+
+  document.addEventListener('click', ev => {
+    const t = ev.target.closest && ev.target.closest('#ac_rep_card button');
+    if (!t) return;
+    if (t.dataset.rpPeriod) { ev.preventDefault(); rpSetPeriod(t.dataset.rpPeriod); return; }
+    if (t.id === 'rp_prev' || t.id === 'rp_next') {
+      if (t.getAttribute('aria-disabled') === 'true') return;
+      rpStep(t.id === 'rp_prev' ? -1 : 1); return;
+    }
+    if (t.id === 'rp_now') { rpUpdate(() => { RP.anchor = RP.todayMonth; }); return; }
+    if (t.dataset.rpCmp) { const c = t.dataset.rpCmp; if (c !== RP.cmp) rpUpdate(() => { RP.cmp = c; }); return; }
+    if (t.dataset.rpToggle) {
+      const k = t.dataset.rpToggle, open = t.getAttribute('aria-expanded') !== 'true';
+      RP.open[k] = open; t.setAttribute('aria-expanded', open ? 'true' : 'false');
+      const tb = t.closest('tbody'); if (tb) tb.querySelectorAll('.rp-cat').forEach(r => { r.hidden = !open; });
+      return;
+    }
+    if (t.classList.contains('rp-col')) {
+      const m = t.dataset.month;
+      if (RP.period !== 'month' || RP.anchor !== m) rpUpdate(() => { RP.period = 'month'; RP.anchor = m; });
+      return;
+    }
+    if (t.dataset.rpGoto) { rpGotoCategory(t.dataset.rpGoto, t.dataset.rpGobucket); return; }
+    if (t.hasAttribute('data-rp-retry')) { rpLoad(); return; }
+    if (t.hasAttribute('data-rp-gomonth')) { setActiveScreen('actuals', 'month'); }
+  });
+  // Period tabs: a roving tabindex, arrows move AND select (the same contract as the funds sub-tabs).
+  document.addEventListener('keydown', ev => {
+    const t = ev.target.closest && ev.target.closest('[data-rp-period]');
+    if (!t) return;
+    const order = ['month', 'year', 'ytd'], i = order.indexOf(t.dataset.rpPeriod);
+    let j = -1;
+    if (ev.key === 'ArrowRight') j = (i + 1) % order.length;
+    else if (ev.key === 'ArrowLeft') j = (i + order.length - 1) % order.length;
+    else if (ev.key === 'Home') j = 0;
+    else if (ev.key === 'End') j = order.length - 1;
+    if (j < 0) return;
+    ev.preventDefault();
+    rpSetPeriod(order[j]);
+    const b = document.querySelector('[data-rp-period="' + order[j] + '"]'); if (b) b.focus();
+  });
+
+  // Chart columns: a roving tabindex, arrows MOVE focus (Enter or Space selects, like any button).
+  document.addEventListener('keydown', ev => {
+    const c = ev.target.closest && ev.target.closest('.rp-col'); if (!c) return;
+    const cols = Array.from(c.parentNode.querySelectorAll('.rp-col')), i = cols.indexOf(c);
+    let j = -1;
+    if (ev.key === 'ArrowRight') j = Math.min(i + 1, cols.length - 1);
+    else if (ev.key === 'ArrowLeft') j = Math.max(i - 1, 0);
+    else if (ev.key === 'Home') j = 0;
+    else if (ev.key === 'End') j = cols.length - 1;
+    if (j < 0) return;
+    ev.preventDefault();
+    cols.forEach(b => { b.tabIndex = -1; });
+    cols[j].tabIndex = 0; cols[j].focus();
+  });
+
   const AC_SUBTABS = ['funds', 'cash', 'ventures'];
   function acSetSubtab(which) {
     if (!AC_SUBTABS.includes(which)) which = 'funds';
@@ -23108,6 +24428,19 @@ document.addEventListener('DOMContentLoaded', async () => {
     return { inC: inC, outC: outC, netC: inC - outC, chargeC: chargeC, paidC: paidC, owedC: chargeC - paidC, pendC: pendC,
              n: (list || []).length, xfer: xfer, xferC: xferC, pend: pend };
   }
+  // What the card totals can honestly say, given the filters (owner, 2026-10-29: "the filters only work per account for the
+  // totals, they don't change at a more granular level, like buckets").
+  //   'card'   : only account filters (or none): Owed/Pending are the card's own balance, as in Your cards.
+  //   'bucket' : a bucket filter (with or without accounts): Owed/Pending are that bucket's share, the same split Your cards lists.
+  //   'rows'   : anything finer (category, tag, flow, shared, amount): a card keeps no balance below the bucket, so only what the
+  //              rows prove is shown (Charges, Paid, Pending) plus their net, and the line says so.
+  function acBalanceScope() {
+    const on = k => acFacetSel(k).size > 0;
+    const fine = on('cat') || on('tags') || on('flow') || on('shared') || ACT.amtMin != null || ACT.amtMax != null || !!ACT.catFilter || !!ACT.tagFilter;
+    if (fine) return { mode: 'rows' };
+    if (on('bucket')) return { mode: 'bucket', keys: [...acFacetSel('bucket')] };
+    return { mode: 'card' };
+  }
   function acLedgerTotalsHtml(shown, all, filtered) {
     const m = c => (c < 0 ? '−' : '') + acAmt(Math.abs(c) / 100);
     const cardRows = shown.filter(acIsCardTxn);
@@ -23115,7 +24448,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     const cell = (k, v, cls) => '<span><span class="lt-k">' + k + '</span><b class="' + (cls || '') + '">' + v + '</b></span>';
     const line = (which, label, t) => {
       let body;
-      if (card) body = cell('Charges', m(t.chargeC)) + cell('Paid', t.paidC > 0 ? '+' + m(t.paidC) : m(t.paidC), t.paidC > 0 ? 'good-text' : '')
+      if (card && t.scope === 'rows') body = cell('Charges', m(t.chargeC)) + cell('Paid', t.paidC > 0 ? '+' + m(t.paidC) : m(t.paidC), t.paidC > 0 ? 'good-text' : '')
+        + cell('Pending', m(t.pendC)) + cell('Net of these rows', m(t.chargeC - t.paidC), t.chargeC - t.paidC > 0 ? 'bad-text' : (t.chargeC - t.paidC < 0 ? 'good-text' : ''));
+      else if (card) body = cell('Charges', m(t.chargeC)) + cell('Paid', t.paidC > 0 ? '+' + m(t.paidC) : m(t.paidC), t.paidC > 0 ? 'good-text' : '')
         + cell(t.owedLabel || 'Owed', m(t.owedC), t.owedC > 0 ? 'bad-text' : (t.owedC < 0 ? 'good-text' : ''))
         + cell('Pending', m(t.pendC)) + cell('Owed with pending', m(t.owedC + t.pendC), t.owedC + t.pendC > 0 ? 'bad-text' : (t.owedC + t.pendC < 0 ? 'good-text' : ''));
       else body = cell('In', (t.inC > 0 ? '+' : '') + acAmt(t.inC / 100), t.inC > 0 ? 'good-text' : '')
@@ -23129,10 +24464,21 @@ document.addEventListener('DOMContentLoaded', async () => {
       // The month-only arithmetic is the fallback until the rollup has loaded, and says so in its label.
       const per = (window.__acLastRollup && window.__acLastRollup.perAccount) ? Object.values(window.__acLastRollup.perAccount) : [];
       const ids = [...new Set(cardRows.map(t => String(t.accountId)))], accts = ids.map(id => per.find(x => String(x.accountId) === id));
-      if (accts.length && accts.every(Boolean)) {
+      const sc = acBalanceScope();
+      a.scope = sc.mode;
+      if (sc.mode === 'rows') {
+        // the rows' own Pending (a.pendC from acLedgerTotals) stands; no card balance is claimed
+      } else if (accts.length && accts.every(Boolean)) {
         const c = x => Math.round((+x || 0) * 100);
-        a.owedC = accts.reduce((n, x) => n + c(x.runningRemaining) - c(x.runningCredit), 0);
-        a.pendC = accts.reduce((n, x) => n + c(x.runningPending), 0);
+        if (sc.mode === 'bucket') {
+          // The bucket's share of what each card owes (acCardBucketRows is the split Your cards lists, adding up to Owed), and of what it has pending.
+          const keys = sc.keys.map(k => k || 'uncat');
+          a.owedC = accts.reduce((n, x) => n + acCardBucketRows(acCardFacts(x)).filter(r => keys.includes(r.key)).reduce((u, r) => u + r.leftC, 0), 0);
+          a.pendC = accts.reduce((n, x) => n + sc.keys.reduce((u, k) => u + (k ? c((x.byBucketPending || {})[k]) : c(x.uncategorizedPending)), 0), 0);
+        } else {
+          a.owedC = accts.reduce((n, x) => n + c(x.runningRemaining) - c(x.runningCredit), 0);
+          a.pendC = accts.reduce((n, x) => n + c(x.runningPending), 0);
+        }
       } else a.owedLabel = 'Owed this month';
     }
     const skipped = card ? shown.length - cardRows.length : 0;
@@ -23143,6 +24489,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!card && a.xfer) notes.push(a.xfer + ' transfer' + (a.xfer > 1 ? 's' : '') + ' (' + acAmt(a.xferC / 100) + ') not counted');
     if (skipped) notes.push(skipped + ' row' + (skipped > 1 ? 's' : '') + ' on non-card accounts not counted (paychecks, checking, savings)');
     if (a.pend) notes.push(card ? a.pend + ' pending, not in Charges or Paid' : a.pend + ' pending included');
+    if (card && a.scope === 'bucket') notes.push('Owed and Pending are for the chosen bucket' + (acFacetSel('bucket').size > 1 ? 's' : '') + ' only; whole-card payments are spread across buckets in proportion');
+    if (card && a.scope === 'rows') notes.push('Owed is a card balance, so it is shown for account and bucket filters only; these figures are just the rows shown');
     if (notes.length) h += '<div class="lt-note">' + esc(notes.join(' · ')) + '</div>';
     return h + '</div>';
   }
@@ -23576,7 +24924,15 @@ document.addEventListener('DOMContentLoaded', async () => {
       const typed = amtEl ? String(amtEl.value).trim() : '';
       const amount = typed === '' ? null : rn(typed);
           try {
-            await post('/api/tracking/schedules/' + d.scheduleId + '/confirm', { on: d.on, amount: amount });
+            const req = { on: d.on, amount: amount };
+            // TODO-293: with help on this shared bill, she owes her share less the help. The server
+            // would compute her plain share, so the figure travels with the confirm. No help, no
+            // field: the request is exactly what it always was.
+            { const line = acSharedLineFor(d.category || d.name);
+              if (line && hhHelpForLine(line) > 0 && acSharedPartnerFraction(line) > 0) {
+                req.partnerOwed = acPartnerOwedFor(line, amount != null ? amount : (+d.amount || 0));
+              } }
+            await post('/api/tracking/schedules/' + d.scheduleId + '/confirm', req);
             showToast('Logged ' + d.name + ' for ' + d.on);
           } catch (e) {
             // This used to say "That one is already logged" for EVERY failure, on the reasoning
@@ -24393,6 +25749,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   async function fireCalc() {
     const chartEl = $('fire-chart'); if (!chartEl) return;
+    try { hhPaintLens(); } catch (e) {}   // TODO-293: the Me / Household chips
 
     // G) fire-age mirrors the canonical current age on every FIRE render, not just tab-open —
     // fireCalc can also run from the debounced-input path (editing swr/nomReturn/etc.) without
@@ -24513,21 +25870,40 @@ document.addEventListener('DOMContentLoaded', async () => {
       const r = await post('/api/fire', body);
       _fireResult = r;
       window.__fireResult = r;   // exposed for What-If Mode's frozen-snapshot capture (wiCaptureFrozen)
+      // TODO-293: the Household lens is a SECOND, paint-only request built from this same body
+      // (householdBody: + her balance, + her investing, + her spending; his Custom spend basis is
+      // kept, per the owner). `window.__fireResult` above stays Me, so the plan lock, the progress
+      // log and What-If never see household numbers. Thresholds stay Me's (they are his).
+      let shown = r, shownNW = currentNW, shownSavings = annualSavings;
+      const hh = (hhLens() === 'household' && hhReady()) ? hhGet() : null;
+      if (hh) {
+        const hb = householdBody(body, hh);
+        shown = await post('/api/fire', hb);
+        _fireResult = shown;
+        shownNW = hb.currentNetWorth; shownSavings = hb.annualSavings;
+        // The lever bumps the savings ON SCREEN; pre-filled from Me it read "$40,600 saved, bump to $37,510".
+        if (leverEl && !leverEl.dataset.touched && shownSavings > 0) leverEl.value = fmtUSDval(Math.round(shownSavings * 1.1));
+        if (resolvedEl) {
+          resolvedEl.innerHTML = '<b>Household</b> (you + ' + esc(hhName()) + ') · Net worth: <b>' + f$(hb.currentNetWorth) + '</b>'
+            + ' · Spend: <b>' + f$(hb.annualSpend) + '/yr</b>'
+            + ' · Savings: <b>' + f$(hb.annualSavings) + '/yr</b>';
+        }
+      }
       // Build a REAL-space cone using FIRE tab inputs (NOT window.__nwForecast, which is
       // the nominal cone from the Overview tab seeded with different inputs).
       let realCone = null;
       try {
         const horizonYears = Math.min(80, Math.max(5,
-          Math.ceil((r.yearsToFiBand?.slow ?? r.yearsToFiBand?.mid ?? (targetFiAge - currentAge))) + 3));
+          Math.ceil((shown.yearsToFiBand?.slow ?? shown.yearsToFiBand?.mid ?? (targetFiAge - currentAge))) + 3));
         realCone = await post('/api/networth', {
-          currentNetWorth: currentNW,
-          annualContribution: annualSavings || 0,
+          currentNetWorth: shownNW,
+          annualContribution: shownSavings || 0,
           returnRate: realReturn,    // (1+nomReturn)/(1+inflation)-1 — same value shown in #fire-real-return
           band: 0.02,
           years: horizonYears
         });
       } catch (_) {}
-      fireRender(r, annualSavings, realCone);
+      fireRender(shown, shownSavings, realCone);
       fireRenderThresholds(r.retirementThresholds || null);
     } catch (e) {
       chartEl.innerHTML = '<div class="warn-box">Error calling /api/fire: ' + (e.message || e) + '</div>';
@@ -25567,6 +26943,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     // survived until the next reload and no further: the Budget tab fell back to the blended
     // figure, silently, exactly once the page was refreshed.
     jcSave();
+    // Pressing Apply is choosing to use this job change, so a leftover Off is cleared (and the
+    // strip appears). Through window: the budget code is a different top-level IIFE.
+    if (window.bgbSetJobChangeOff) window.bgbSetJobChangeOff(false);
     // And re-derive, but AFTER the writes above have settled: each set() dispatches an input event
     // that kicks the debounced recompute, and this needs the __taxResult that recompute produces.
     setTimeout(jcRefreshForwardMonthly, 900);
@@ -26113,6 +27492,13 @@ document.addEventListener('DOMContentLoaded', async () => {
   function jcTakeHomeNote() {
     const el = $('jc_a_takehome_note'); if (!el) return;
     const v = rn(S('jc_a_takehome'));
+    // Switched off, the figure is not in use, and saying "your budget runs on this" would be false.
+    // Read through window: the flag lives in the budget IIFE.
+    const off = !!(window.bgbJobChangeIsOff && window.bgbJobChangeIsOff());
+    if (v > 0 && off) {
+      el.textContent = 'Filled in from the Tax tab when you pressed Apply. Not in use while this job change is off.';
+      return;
+    }
     el.textContent = v > 0
       ? 'Your budget runs on this until ' + (S('jc_start') ? jcHumanDate(S('jc_start')) : 'the new job starts')
         + '. Filled in from the Tax tab when you pressed Apply — correct it here if it is not what lands.'
@@ -26234,6 +27620,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   window.__jobChange = { compute: jcCompute, render: jcRender, apply: jcApply,
                          eligibleDate: jcEligibleDate, heads: JC_HEAD, tones: JC_TONE,
                          healForward: jcHealForwardFromStore,
+                         // The budget's switch repaints this note when it flips, from the other IIFE.
+                         takeHomeNote: jcTakeHomeNote,
                          // BUG-0091. "An applied job change exists, and its forward monthly has
                          // not been computed yet." `jc_a_takehome` is written ONLY by jcApply, so
                          // its presence is what distinguishes an APPLIED change from a half-typed
