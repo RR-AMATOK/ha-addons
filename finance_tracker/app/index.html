@@ -2698,6 +2698,7 @@
     header, main, #tab-budget, #tab-invest, #tab-decisions, #tab-actuals, footer,
     section.card { padding-left: var(--space-3); padding-right: var(--space-3); }
     #ov_out { padding-left: var(--space-3) !important; padding-right: var(--space-3) !important; }
+    #ov_fw { padding-left: var(--space-3) !important; padding-right: var(--space-3) !important; }
 
     /* let cards shrink to the viewport: the ≤900 .panel-inner override uses a bare 1fr,
        so grid items keep their min-content width and clip past 390px without this */
@@ -2717,7 +2718,7 @@
     #tab-invest .row select, #tab-invest .row input[type=text],
     #gl_card .row select, #gl_card .row input[type=text],
     #sf_card .row select, #sf_card .row input[type=text], #sf_card .row input[type=date],
-    #bgb_plan_card .row select { width: 100% !important; min-width: 0 !important; }
+    #bgb_plan_card .row select, #sx_card .row select { width: 100% !important; min-width: 0 !important; }
 
     /* budget builder: two-line wrap rows (name full-width on line 1;
        handle/amount/tax/split/$ on line 2) instead of full-bleed scroll */
@@ -3135,7 +3136,7 @@
 
 <main class="tab-panel active" id="tab-overview" tabindex="-1">
   <div id="ov_out" style="padding:16px 24px 0;max-width:1100px;margin:0 auto">Calculating your money picture…</div>
-  <div style="padding:6px 24px 24px;max-width:1100px;margin:0 auto">
+  <div id="ov_fw" style="padding:6px 24px 24px;max-width:1100px;margin:0 auto">
     <div class="subhead">Net worth forecast</div>
     <section class="card" style="margin-top:6px">
       <!-- G) About-you row (docs/ui-redesign.md §G): the ONE canonical age pair, co-located with

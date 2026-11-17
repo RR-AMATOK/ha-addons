@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.10.10
+
+**Fix: card sizes on phones (Overview and Washington vs Texas)**
+
+- On phones, the Net Worth Forecast card on Overview now lines up edge to edge with the Annual Take-Home box. It used to sit 12px in from each side.
+- On Washington vs Texas, the region dropdowns now match the width of the fields around them. They used to sit narrow, on the 192px column.
+- Desktop is unchanged. Everything at 481px and up renders exactly as before.
+
 ## 0.10.9
 
 **New: a Reports screen on Actuals, a Household view, a job-change switch, and your investing total with the rent help**
