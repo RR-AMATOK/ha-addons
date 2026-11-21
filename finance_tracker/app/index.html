@@ -6998,6 +6998,26 @@ function updateSpouseAttributionNote() {
 
 // Re-check all capped fields (used when salary changes in % mode, or on load).
 function checkAllLimits() {
+  // If we are in What-If Mode but the session's tax year (from its start month) differs from the
+  // year whose caps are currently loaded, the values on screen belong to the SESSION year while
+  // the caps are the loaded year's. Clamping then would pin the session's amount to the wrong
+  // year's cap (2027's 25,000 held at 2026's 24,500) and the next unsuppressed save would persist
+  // it -- so the clamp, not the year switch, is what corrupts. The case this must cover is a
+  // FAILED year switch (resume / peek-end / load), where the switch is still on the live year.
+  //
+  // The guard is a LIVE check (re-derived each call) rather than a settable flag: a flag would
+  // need set/clear discipline across every enter/exit/peek/switch path and could go stale; this
+  // cannot. Only WhatIf is referenced here on purpose -- the peek flag (wiPeeking) is scoped
+  // inside the feature-tabs IIFE and unreachable from this top-level function, and it is not
+  // needed for correctness: the one other state that hits "active + session year != TAX_YEAR"
+  // is a HELD peek, where the on-screen values are the live values (already clamped to the live
+  // caps, so the clamp is a no-op) and WhatIf.suppress is true, so nothing can persist either
+  // way. In every state where skipping would matter, skipping is either required (the failed
+  // switch) or harmless (the held peek).
+  if (WhatIf.active && WhatIf.session) {
+    const wiSessionYear = taxYearForMonth((WhatIf.session.meta && WhatIf.session.meta.activationMonth) || null);
+    if (wiSessionYear != null && wiSessionYear !== TAX_YEAR) return;
+  }
   ['trad401k', 'roth401k', 'rothIra', 'hsa', 'employerHsa'].forEach(enforceLimits);
 }
 
@@ -7888,7 +7908,7 @@ function paintTaxTablesScent() {
 function collectState() {
   const ids = ['salary_yr','salary_mo','salary_pp','spouseSalary',
                'trad401k','roth401k','rothIra','hsa','employerHsa','eeStock','erStock','gtli',
-               'medical','dental','vision','bonus','bonusActual','afterTax401k',
+               'medical','dental','vision','bonus','bonusActual','afterTax401k','emp_match',
                'payFreq',
                'fedStd','ssBase','ssRate','medRate','addlMedThresh','addlMedRate'];
   const values = {};
@@ -7943,6 +7963,7 @@ function restoreState(s) {
       $('salary_yr').value = s.values.salary;
     }
     for (const [k, v] of Object.entries(s.values)) if ($(k)) $(k).value = v;
+    if (s.values.emp_match === undefined && $('emp_match')) $('emp_match').value = '0';
   }
   // Re-derive linked salary mo/pp displays from salary_yr (without highlighting any field).
   refreshSalaryDisplay();
@@ -17905,9 +17926,28 @@ document.addEventListener('DOMContentLoaded', async () => {
     try { wiRepopulateDom(); } finally { WhatIf.active = true; }
     try { await recompute(); } catch (e) {}
   }
+  // The year switch's fetch can fail (network). Never swallow that silently: log it, tell the
+  // user, and keep the value clamp from persisting the wrong year's cap while the session's
+  // year and the limits on screen disagree (the clamp guard in checkAllLimits is the backstop
+  // for the repaint this caller still performs).
+  //
+  // Wording lives here, once (unslop: plain words, no em-dashes). showToast() is a single-slot
+  // surface, so the Resume and Load callers FOLD this text into the toast they are already
+  // about to fire (otherwise their success toast would clobber it); the peek caller toasts it
+  // on its own since it fires no other toast.
+  function wiYearSwitchFailedMsg() {
+    const month = (WhatIf.session && WhatIf.session.meta && WhatIf.session.meta.activationMonth) || null;
+    const want = (month && taxYearForMonth(month)) || LIVE_TAX_YEAR;
+    return 'Couldn\'t load the ' + want + ' tax limits. 401(k) and HSA amounts may show the ' + LIVE_TAX_YEAR + ' caps.';
+  }
+  function wiWarnYearSwitchFailed() {
+    console.warn('wiSwitchToSessionYear: could not fetch the session year defaults; staying on the live year');
+    showToast(wiYearSwitchFailedMsg());
+  }
   async function wiPeekEnd() {
     if (!wiPeeking) return;
     try {
+      try { if (!(await wiSwitchToSessionYear())) wiWarnYearSwitchFailed(); } catch (e) { wiWarnYearSwitchFailed(); }
       wiRepopulateDom();                       // active=true → reads the sandbox session
       try { await recompute(); } catch (e) {}
     } finally {
@@ -18012,6 +18052,31 @@ document.addEventListener('DOMContentLoaded', async () => {
   // A what-if computes in the tax year of its "Activate from" month, so a January-2027 start sees
   // the 2027 limits, brackets and wage base while the real plan stays on the live year. Every
   // exit calls restoreLiveTaxYear() first, so the sandbox's year never outlives the sandbox.
+  // Switch to the session year if needed (Year FIRST, values second -- the mirror of every
+  // exit's restoreLiveTaxYear()-before-repopulate). Returns true when the year on screen now
+  // matches the session's start month (already correct, or just switched), false when it could
+  // not -- the defaults fetch failed and the caller is still on the live year, so a repaint now
+  // would clamp the session's amounts to the live year's caps. Callers surface a notice on
+  // false; the checkAllLimits() guard independently keeps the clamp from persisting.
+  //
+  // It does NOT recompute (its callers recompute themselves around it). The after-fetch
+  // re-check matches wiSyncTaxYear's "still active, still the wanted year" -- but deliberately
+  // omits its !wiPeeking term, because wiPeekEnd() calls this helper while wiPeeking is still
+  // true and NEEDS the switch to fire.
+  async function wiSwitchToSessionYear() {
+    if (!WhatIf.active || !WhatIf.session) return false;
+    const month = (WhatIf.session.meta && WhatIf.session.meta.activationMonth) || scDefaultMonth();
+    const want = taxYearForMonth(month);
+    if (want == null || want === TAX_YEAR) return true;
+    const d = await fetchDefaultsForYear(want);
+    // Re-check after the fetch: the mode may have ended or the month moved again in flight.
+    const nowMonth = (WhatIf.session && WhatIf.session.meta && WhatIf.session.meta.activationMonth) || month;
+    if (d && WhatIf.active && WhatIf.session && taxYearForMonth(nowMonth) === want) {
+      switchTaxYear(d);
+      return true;
+    }
+    return false;
+  }
   async function wiSyncTaxYear() {
     if (!WhatIf.active || !WhatIf.session || wiPeeking) return;
     const month = (WhatIf.session.meta && WhatIf.session.meta.activationMonth) || scDefaultMonth();
@@ -18188,17 +18253,28 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!session || !session.live || !session.baseline) { showToast('Could not read the saved what-if — try Discard'); return; }
     if (!session.meta || session.meta.payloadVersion !== 2) { showToast('Legacy or incomplete what-if data — discard and start a new one'); return; }   // WI-02: a meta-less blob must not resume
     if (!wiAcquireLock((session.meta && session.meta.name) || 'what-if')) return;
+    // Retire the resume bar BEFORE the first await below. The bar's Discard button deletes
+    // itc.whatif.session, but the multi-hundred-millisecond year-switch await used to keep the
+    // bar visible; a Discard during that window deleted the blob and this very resume then
+    // wrote it straight back. Hiding it here closes that window.
+    wiHideResumeBanner();
     WhatIf.frozen = wiCaptureFrozen();   // current LIVE state, captured before we touch anything
     WhatIf.session = session;
     WhatIf.suppress = true;
     WhatIf.active = true;
+    // The switch's failure is folded into the "Resumed" toast below: firing a separate warning
+    // toast here would be clobbered by that success toast (single toast slot).
+    let yearSwitchFailed = false;
+    try { yearSwitchFailed = !(await wiSwitchToSessionYear()); } catch (e) { yearSwitchFailed = true; }
+    if (yearSwitchFailed) console.warn('wiSwitchToSessionYear: could not fetch the session year defaults; staying on the live year');
     wiRepopulateDom();
     try { await recompute(); } finally { WhatIf.suppress = false; }
     wiShowActiveBanner();
     wiStartHeartbeat();
-    wiHideResumeBanner();
     await wiSyncTaxYear();
-    showToast('Resumed what-if “' + ((WhatIf.session.meta && WhatIf.session.meta.name) || 'Untitled') + '”');   // showToast uses textContent — esc() would double-escape
+    let resumedToast = 'Resumed what-if “' + ((WhatIf.session.meta && WhatIf.session.meta.name) || 'Untitled') + '”';
+    if (yearSwitchFailed) resumedToast += ' ' + wiYearSwitchFailedMsg();
+    showToast(resumedToast);   // showToast uses textContent — esc() would double-escape
   }
 
   // ---- DISCARD: drop the session, restore live — structurally impossible to leak (DEC-018 M1) ----
@@ -18732,9 +18808,20 @@ document.addEventListener('DOMContentLoaded', async () => {
       WhatIf.session.live = spec.sessionLive;
       try { localStorage.setItem(WI_SESSION_KEY, JSON.stringify(WhatIf.session)); } catch (e) {}
       WhatIf.suppress = true;
+      // No wiWarnYearSwitchFailed() toast here: the "Loaded" toast below would immediately
+      // clobber it (single toast slot), so the warning folds into that toast instead.
+      let yearSwitchFailed = false;
+      try { yearSwitchFailed = !(await wiSwitchToSessionYear()); } catch (e) { yearSwitchFailed = true; }
+      if (yearSwitchFailed) console.warn('wiSwitchToSessionYear: could not fetch the session year defaults; staying on the live year');
       wiRepopulateDom();
       try { await recompute(); } finally { WhatIf.suppress = false; }
-      showToast(opts.toastLoaded || ('Loaded “' + displayName + '” into What-If Mode'));
+      let loadedToast = opts.toastLoaded || ('Loaded “' + displayName + '” into What-If Mode');
+      if (yearSwitchFailed) {
+        const lm = (WhatIf.session.meta && WhatIf.session.meta.activationMonth) || scDefaultMonth();
+        loadedToast += ' Couldn\'t load the ' + (taxYearForMonth(lm) || LIVE_TAX_YEAR)
+          + ' tax limits; 401(k) and HSA amounts may show the ' + LIVE_TAX_YEAR + ' caps.';
+      }
+      showToast(loadedToast);
     } else {
       try { localStorage.setItem(WI_SESSION_KEY, JSON.stringify(WhatIf.session)); } catch (e) {}
       if (spec.comp) scApplyComp(spec, null);   // legacy draft (no sessionLive) — comp fields only
