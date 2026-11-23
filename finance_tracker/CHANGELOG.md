@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.10.11
+
+**Fix: What-If keeps 2027 401(k) and HSA amounts, and saves the employer match**
+
+- What-If scenarios that start in 2027 now keep 401(k) and HSA amounts above the 2026 limits when you resume a scenario, open a saved draft, or let go of "hold: real". Before, they were cut back to the 2026 limit.
+- If the 2027 tax limits can't load, you now see a notice, and your amounts are left alone.
+- The employer 401(k) match is now saved, in your plan and in What-If scenarios.
+- Discard on the resume bar now sticks.
+
 ## 0.10.10
 
 **Fix: card sizes on phones (Overview and Washington vs Texas)**

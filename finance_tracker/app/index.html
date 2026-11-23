@@ -6002,6 +6002,14 @@ function taxYearForMonth(month) {
   return le.length ? le[le.length - 1] : yrs[0];
 }
 
+// "Next month" as 'YYYY-MM', the What-If's default activation month. Top-level (not in the
+// feature-tabs IIFE) because the What-If year-switch helpers and checkAllLimits() all need it,
+// and the IIFE's scope hides it from checkAllLimits() at the top level.
+function scDefaultMonth() {
+  const d = new Date(); d.setMonth(d.getMonth() + 1);
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+}
+
 async function fetchDefaultsForYear(year) {
   if (DEFAULTS_BY_YEAR[year]) return DEFAULTS_BY_YEAR[year];
   try {
@@ -7015,7 +7023,9 @@ function checkAllLimits() {
   // way. In every state where skipping would matter, skipping is either required (the failed
   // switch) or harmless (the held peek).
   if (WhatIf.active && WhatIf.session) {
-    const wiSessionYear = taxYearForMonth((WhatIf.session.meta && WhatIf.session.meta.activationMonth) || null);
+    // Same fallback the What-If helpers use (scDefaultMonth()): a session that lost its
+    // activationMonth still has a year, and skipping the clamp would corrupt it.
+    const wiSessionYear = taxYearForMonth((WhatIf.session.meta && WhatIf.session.meta.activationMonth) || scDefaultMonth());
     if (wiSessionYear != null && wiSessionYear !== TAX_YEAR) return;
   }
   ['trad401k', 'roth401k', 'rothIra', 'hsa', 'employerHsa'].forEach(enforceLimits);
@@ -17423,10 +17433,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!r.ok) throw new Error((j && j.detail) ? (typeof j.detail === 'string' ? j.detail : JSON.stringify(j.detail)) : ('HTTP ' + r.status));
     return j;
   }
-  function scDefaultMonth() {
-    const d = new Date(); d.setMonth(d.getMonth() + 1);
-    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
-  }
   function scMonthsSpan(m) { const y = +m.slice(0, 4), mm = +m.slice(5, 7); return 12 - mm + 1 + ' month' + (mm === 12 ? '' : 's') + ' (' + m + ' → ' + y + '-12)'; }
   function scPlanMonths(spec) {
     const y = +spec.activationMonth.slice(0, 4), m0 = +spec.activationMonth.slice(5, 7);
@@ -17947,7 +17953,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   async function wiPeekEnd() {
     if (!wiPeeking) return;
     try {
-      try { if (!(await wiSwitchToSessionYear())) wiWarnYearSwitchFailed(); } catch (e) { wiWarnYearSwitchFailed(); }
+      // Tri-state: notify only on a definite fetch failure (false). null means the fetch
+      // succeeded but the premise moved in flight (superseded) -- nothing to report.
+      try { if ((await wiSwitchToSessionYear()) === false) wiWarnYearSwitchFailed(); } catch (e) { wiWarnYearSwitchFailed(); }
       wiRepopulateDom();                       // active=true → reads the sandbox session
       try { await recompute(); } catch (e) {}
     } finally {
@@ -17956,7 +17964,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       wiPeeking = false;
       wiUpdateBannerDeltas();
     }
-    await wiSyncTaxYear();   // back to the sandbox's year after the peek showed the live one
+    await wiSyncTaxYear(true);   // back to the sandbox's year after the peek showed the live one;
+                                 // quiet: the peek's own path above already noticed a failed switch
   }
 
   function wiShowActiveBanner() {
@@ -18054,30 +18063,37 @@ document.addEventListener('DOMContentLoaded', async () => {
   // exit calls restoreLiveTaxYear() first, so the sandbox's year never outlives the sandbox.
   // Switch to the session year if needed (Year FIRST, values second -- the mirror of every
   // exit's restoreLiveTaxYear()-before-repopulate). Returns true when the year on screen now
-  // matches the session's start month (already correct, or just switched), false when it could
-  // not -- the defaults fetch failed and the caller is still on the live year, so a repaint now
-  // would clamp the session's amounts to the live year's caps. Callers surface a notice on
-  // false; the checkAllLimits() guard independently keeps the clamp from persisting.
+  // matches the session's start month (already correct, or just switched); FALSE when the
+  // defaults fetch FAILED (the caller is still on the live year, so a repaint now would clamp
+  // the session's amounts to the live year's caps -- surface the notice); null when the fetch
+  // SUCCEEDED but the mode ended or the month moved in flight (superseded: nothing failed, so
+  // NO notice). The checkAllLimits() guard independently keeps the clamp from persisting.
   //
   // It does NOT recompute (its callers recompute themselves around it). The after-fetch
   // re-check matches wiSyncTaxYear's "still active, still the wanted year" -- but deliberately
   // omits its !wiPeeking term, because wiPeekEnd() calls this helper while wiPeeking is still
   // true and NEEDS the switch to fire.
   async function wiSwitchToSessionYear() {
-    if (!WhatIf.active || !WhatIf.session) return false;
+    if (!WhatIf.active || !WhatIf.session) return null;   // superseded before any fetch: nothing failed
     const month = (WhatIf.session.meta && WhatIf.session.meta.activationMonth) || scDefaultMonth();
     const want = taxYearForMonth(month);
     if (want == null || want === TAX_YEAR) return true;
     const d = await fetchDefaultsForYear(want);
     // Re-check after the fetch: the mode may have ended or the month moved again in flight.
     const nowMonth = (WhatIf.session && WhatIf.session.meta && WhatIf.session.meta.activationMonth) || month;
-    if (d && WhatIf.active && WhatIf.session && taxYearForMonth(nowMonth) === want) {
+    if (!d) return false;   // the fetch itself failed -- callers surface a notice
+    if (WhatIf.active && WhatIf.session && taxYearForMonth(nowMonth) === want) {
       switchTaxYear(d);
       return true;
     }
-    return false;
+    return null;   // superseded in flight: the fetch worked, the premise did not
   }
-  async function wiSyncTaxYear() {
+  // A failed fetch here used to be invisible: wiEnter and a month change whose defaults fetch
+  // fails landed with no notice at all. Now they warn (S3) -- but only when `quiet` is not set:
+  // wiResume and wiLoadScenarioIntoMode call this right after their own wiSwitchToSessionYear,
+  // and when THAT fetch failed they have already folded the notice into their success toast.
+  // Quiet also covers the peek-end return trip, where the peek's own path owns the notice.
+  async function wiSyncTaxYear(quiet) {
     if (!WhatIf.active || !WhatIf.session || wiPeeking) return;
     const month = (WhatIf.session.meta && WhatIf.session.meta.activationMonth) || scDefaultMonth();
     const want = taxYearForMonth(month);
@@ -18088,6 +18104,12 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (d && WhatIf.active && WhatIf.session && !wiPeeking && taxYearForMonth(nowMonth) === want) {
         switchTaxYear(d);
         try { await recompute(); } catch (e) {}
+      } else if (!d && !quiet && WhatIf.active && WhatIf.session && !wiPeeking && taxYearForMonth(nowMonth) === want) {
+        // The fetch failed and no earlier path already told the user (see the note above): say so.
+        // The re-check matches the success branch: an exit, a peek, or a month change back in
+        // flight makes the failure stale -- the mode is gone or no longer wants this year, so a
+        // "Couldn't load" toast now would be false (or a duplicate of one already shown).
+        wiWarnYearSwitchFailed();
       }
     }
     wiPaintTaxYear();
@@ -18263,17 +18285,24 @@ document.addEventListener('DOMContentLoaded', async () => {
     WhatIf.suppress = true;
     WhatIf.active = true;
     // The switch's failure is folded into the "Resumed" toast below: firing a separate warning
-    // toast here would be clobbered by that success toast (single toast slot).
+    // toast here would be clobbered by that success toast (single toast slot). Tri-state: only a
+    // definite fetch failure (false) counts; null (superseded) means nothing failed.
     let yearSwitchFailed = false;
-    try { yearSwitchFailed = !(await wiSwitchToSessionYear()); } catch (e) { yearSwitchFailed = true; }
+    try { yearSwitchFailed = (await wiSwitchToSessionYear()) === false; } catch (e) { yearSwitchFailed = true; }
     if (yearSwitchFailed) console.warn('wiSwitchToSessionYear: could not fetch the session year defaults; staying on the live year');
     wiRepopulateDom();
     try { await recompute(); } finally { WhatIf.suppress = false; }
     wiShowActiveBanner();
     wiStartHeartbeat();
-    await wiSyncTaxYear();
+    await wiSyncTaxYear(true);   // quiet: if the switch failed we already tell the user below
+    // S1: the sync above RETRIES the failed fetch. If the retry succeeded, the session's year
+    // is on screen and "Couldn't load the … tax limits" would be a lie -- only still-mismatched
+    // means the notice is still true.
     let resumedToast = 'Resumed what-if “' + ((WhatIf.session.meta && WhatIf.session.meta.name) || 'Untitled') + '”';
-    if (yearSwitchFailed) resumedToast += ' ' + wiYearSwitchFailedMsg();
+    if (yearSwitchFailed && TAX_YEAR !== taxYearForMonth(
+        (WhatIf.session.meta && WhatIf.session.meta.activationMonth) || scDefaultMonth())) {
+      resumedToast += ' ' + wiYearSwitchFailedMsg();
+    }
     showToast(resumedToast);   // showToast uses textContent — esc() would double-escape
   }
 
@@ -18808,27 +18837,43 @@ document.addEventListener('DOMContentLoaded', async () => {
       WhatIf.session.live = spec.sessionLive;
       try { localStorage.setItem(WI_SESSION_KEY, JSON.stringify(WhatIf.session)); } catch (e) {}
       WhatIf.suppress = true;
-      // No wiWarnYearSwitchFailed() toast here: the "Loaded" toast below would immediately
-      // clobber it (single toast slot), so the warning folds into that toast instead.
+      // Tri-state: only a definite fetch failure (false) counts; null (superseded) means nothing
+      // failed. No separate warning toast here: the "Loaded" toast below would clobber it (single
+      // slot), so the notice folds into that toast instead.
       let yearSwitchFailed = false;
-      try { yearSwitchFailed = !(await wiSwitchToSessionYear()); } catch (e) { yearSwitchFailed = true; }
+      try { yearSwitchFailed = (await wiSwitchToSessionYear()) === false; } catch (e) { yearSwitchFailed = true; }
       if (yearSwitchFailed) console.warn('wiSwitchToSessionYear: could not fetch the session year defaults; staying on the live year');
       wiRepopulateDom();
       try { await recompute(); } finally { WhatIf.suppress = false; }
+      // S1: the sync RETRIES the failed fetch. Run it BEFORE the toast so the notice only survives
+      // if the retry also failed -- the toast then reflects what is actually on screen.
+      await wiSyncTaxYear(true);
       let loadedToast = opts.toastLoaded || ('Loaded “' + displayName + '” into What-If Mode');
-      if (yearSwitchFailed) {
-        const lm = (WhatIf.session.meta && WhatIf.session.meta.activationMonth) || scDefaultMonth();
-        loadedToast += ' Couldn\'t load the ' + (taxYearForMonth(lm) || LIVE_TAX_YEAR)
-          + ' tax limits; 401(k) and HSA amounts may show the ' + LIVE_TAX_YEAR + ' caps.';
+      // S1 re-check: only still-mismatched means the notice is still true. S2: the wording comes
+      // from the shared helper, not a second copy of the sentence.
+      if (yearSwitchFailed && TAX_YEAR !== taxYearForMonth(
+          (WhatIf.session.meta && WhatIf.session.meta.activationMonth) || scDefaultMonth())) {
+        loadedToast += ' ' + wiYearSwitchFailedMsg();
       }
       showToast(loadedToast);
     } else {
       try { localStorage.setItem(WI_SESSION_KEY, JSON.stringify(WhatIf.session)); } catch (e) {}
       if (spec.comp) scApplyComp(spec, null);   // legacy draft (no sessionLive) — comp fields only
-      showToast(opts.toastLegacy || ('Loaded “' + displayName + '” into What-If Mode — legacy draft: comp applied; adjust the budget as needed'));
+      // A legacy draft ran no wiSwitchToSessionYear above, so this is its year switch. Run it
+      // QUIET and BEFORE the toast, the same way the sessionLive branch does: the toast is a
+      // single slot, so a non-quiet sync's own failure toast would clobber the Load toast (and
+      // replace the "legacy draft" wording with nothing about the draft). The notice folds into
+      // the toast instead, only if the year is STILL mismatched when the toast fires (the quiet
+      // sync retried the failed fetch -- a landing retry means nothing failed that still holds).
+      await wiSyncTaxYear(true);
+      let legacyToast = opts.toastLegacy || ('Loaded “' + displayName + '” into What-If Mode — legacy draft: comp applied; adjust the budget as needed');
+      if (TAX_YEAR !== taxYearForMonth(
+          (WhatIf.session.meta && WhatIf.session.meta.activationMonth) || scDefaultMonth())) {
+        legacyToast += ' ' + wiYearSwitchFailedMsg();
+      }
+      showToast(legacyToast);
     }
     try { glRender(); sfRender(); } catch (e) {}   // reflect the loaded draftEntities immediately if the Budget tab is already open
-    await wiSyncTaxYear();
   }
   async function wiLoadDraftIntoMode(id) { return wiLoadScenarioIntoMode(id, {}); }
   async function wiPickerResumeParked(id) {
