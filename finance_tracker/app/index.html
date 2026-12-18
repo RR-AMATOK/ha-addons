@@ -30,6 +30,7 @@
     --muted: #8a92a6;
     --accent: #7aa7ff;
     --accent-strong: #3a6df0;
+    --link: #578aff;
     --good: #5fd38b;
     --warn: #f0b957;
     --bad: #ff7a7a;
@@ -330,6 +331,9 @@
     border-color: var(--accent); box-shadow: var(--field-focus-ring);
   }
   td input.ac-ed::placeholder { color: var(--muted); opacity: 1; }
+  /* A save the server refused (ME-10): the number it refused takes the --bad border and keeps its focus
+     ring. Colour is only the tie to the cause; the sentence in the row below carries the meaning. */
+  td input.ac-ed[aria-invalid="true"], td input.ac-ed[aria-invalid="true"]:focus { border-color: var(--bad); }
   /* Actuals ledger — row action icons (edit ✎ / delete ✕ / save ✓ / cancel) were faint UA links. */
   /* NOT scoped to `td a` (WCAG audit): five of these render inside a <div>, where the old
      `td a.ac-act-*` selector missed them entirely and they fell back to the browser's default
@@ -1909,8 +1913,8 @@
   @media (max-width: 480px) { .tix { display:inline-flex; align-items:center; min-height:44px; padding:0 var(--space-3); } }
   /* Actuals only: separates the two screens from the jump links that follow them. */
   .tix-sep { flex:none; align-self:stretch; width:1px; margin:2px var(--space-1); background:var(--line); }
-  #ov_out a { color:var(--accent); text-decoration:none; }
-  #ov_out a:hover { text-decoration:underline; }
+  #ov_out a { color:var(--link); text-decoration:underline; text-underline-offset:2px; }
+  #ov_out a:hover { text-decoration:underline; text-underline-offset:2px; }
   /* These nine `data-go=` links ARE the Overview's primary navigation and had no focus
      indicator at all -- a keyboard user tabbing the home screen could not see where they
      were. Same ring as every other focusable control in the app. */
@@ -2239,6 +2243,14 @@
   .res-table th:first-child, .res-table td:first-child { text-align:left; }
   .res-table .num { font-variant-numeric:tabular-nums; }
   .sr-only { position:absolute; width:1px; height:1px; margin:-1px; padding:0; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0; }
+  /* A failed save in the ledger row editor (ME-10). The server's reason gets a row of its own directly under
+     the editing row and spans the table: the amount cell is about 90px wide, so a sentence in it would wrap
+     into a tall column. The editing row drops its divider so the pair reads as one block. */
+  .ac-led tr.has-err > td { border-bottom-color: transparent; }
+  .ac-led tr.ac-ed-err-row > td { padding: 2px 6px 8px; }
+  /* The sentence is the server's own, so it can hold a word with no break in it. `anywhere`, not `break-word`: only
+     `anywhere` also lets the table cell shrink to the card instead of growing to the word. */
+  .ac-ed-err { max-width: 65ch; overflow-wrap: anywhere; }
   /* The ledger on a phone. Nine columns cannot share 390px: headers broke letter by letter, the
      bucket pill wrapped to one character a line, and the table scrolled sideways under a filter bar
      that stayed put. Below 600px each transaction becomes two lines -- WHEN / WHO / HOW MUCH on the
@@ -2269,6 +2281,10 @@
     .ac-led tr.ac-editing > td { order:0; flex:1 1 100%; }
     .ac-led tr.ac-editing .ac-ed { width:100% !important; max-width:none !important; box-sizing:border-box; min-height:44px; }
     .ac-led tr.ac-editing .c-act { margin-left:0; }
+    /* The error row of a failed save: full width under the stacked fields, then the next transaction. */
+    .ac-led tr.ac-ed-err-row { display:block; border-bottom:1px solid var(--line-faint); }
+    .ac-led tr.ac-ed-err-row > td { display:block; border:0; padding:0 0 10px; text-align:left; }
+    .ac-led tr.ac-editing.has-err { border-bottom-color:transparent; }
   }
   /* ---- Card rollup section (#ac_cards) ---- */
   /* The merged schedule list (TODO-257): rule and verdict on one row, so it carries five
@@ -5131,6 +5147,7 @@ function applyHaTheme(theme, presentation) {
       root.setProperty('--accent', 'var(--md-sys-color-secondary, #9a7a40)');
       root.setProperty('--accent-strong', 'var(--dark-primary-color, #765d31)');
       root.setProperty('--accent-tint', 'color-mix(in srgb, var(--accent) 12%, transparent)');
+      root.setProperty('--link', '#a6864c');
     } else {
       // FULL: the app becomes light. Surfaces/text reference the Shiro vars (so they track
       // the live theme); accent + semantic colors are AA-vetted literals hand-tuned for light
@@ -5156,6 +5173,7 @@ function applyHaTheme(theme, presentation) {
       root.setProperty('--accent-strong', '#765d31');
       root.setProperty('--on-accent', '#f5f2ec');
       root.setProperty('--accent-tint', 'color-mix(in srgb, #7d6535 18%, transparent)');
+      root.setProperty('--link', '#6b5730');
 
       root.setProperty('--good', '#186a3a');
       root.setProperty('--warn', '#845c0a');
@@ -24711,9 +24729,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       + '<td style="white-space:nowrap"><a href="#" class="ac-act-edit" data-edit-tx="' + t.id + '" title="edit" aria-label="Edit transaction: ' + esc(t.description || t.category || 'entry') + '">✎</a> <a href="#" class="ac-act-del" data-del-tx="' + t.id + '" title="delete" aria-label="Delete transaction: ' + esc(t.description || t.category || 'entry') + '">✕</a></td></tr>';
   }
 
-  // Money for edit inputs: always 2 decimals + thousands separators (e.g. 80.70, 2,000.00).
-  // rn() strips the commas on save, so it round-trips. (fmtUSDval drops trailing zeros.)
-  const acMoneyEdit = n => (Math.round((+n || 0) * 100) / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  // Formats n as en-US money with two decimals, so rn() and parseFloat(x.replace(/,/g,'')) read it back to the same number.
+  const acMoneyEdit = n => (Math.round((+n || 0) * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   function acEditRow(t) {
     const tr = document.querySelector('#ac_ledger tr[data-row-tx="' + t.id + '"], #ac_pend_ledger tr[data-row-tx="' + t.id + '"]'); if (!tr) return;
     const cats = getCategories();
@@ -24733,16 +24750,76 @@ document.addEventListener('DOMContentLoaded', async () => {
       + '<td><input type="text" class="ac-ed" data-f="category" value="' + esc(t.category || '') + '" style="width:96px" placeholder="category"><br><input type="text" class="ac-ed" data-f="tags" value="' + esc((t.tags || []).join(', ')) + '" style="width:96px;margin-top:3px;font-size:var(--fs-xs)" placeholder="tags, comma"></td>'
       + '<td><input type="text" class="ac-ed" data-f="description" value="' + esc(t.description || '') + '" style="width:110px" placeholder="payee / note"></td>'
       + '<td><select class="ac-ed" data-f="accountId" style="max-width:130px">' + aopts + '</select></td>'
-      + '<td class="num"><input type="text" inputmode="decimal" class="ac-ed" data-f="amount" value="' + acMoneyEdit(t.amount) + '" style="width:78px;text-align:right">' + (t.direction === 'in' ? '' : '<br><input type="text" inputmode="decimal" class="ac-ed" data-f="partnerOwed" value="' + (t.partnerOwed ? acMoneyEdit(t.partnerOwed) : '') + '" style="width:78px;text-align:right;margin-top:3px;font-size:var(--fs-xs)" placeholder="she owes $">') + '</td>'
+      + '<td class="num"><input type="text" inputmode="decimal" class="ac-ed" data-f="amount" aria-label="Amount" value="' + acMoneyEdit(t.amount) + '" style="width:78px;text-align:right">' + (t.direction === 'in' ? '' : '<br><input type="text" inputmode="decimal" class="ac-ed" data-f="partnerOwed" aria-label="She owes" value="' + (t.partnerOwed ? acMoneyEdit(t.partnerOwed) : '') + '" style="width:78px;text-align:right;margin-top:3px;font-size:var(--fs-xs)" placeholder="she owes $">') + '</td>'
       + '<td><select class="ac-ed" data-f="status" style="width:90px"><option value="settled"' + (t.status !== 'pending' ? ' selected' : '') + '>✓ settled</option><option value="pending"' + (t.status === 'pending' ? ' selected' : '') + '>● pending</option></select></td>'
       + '<td style="white-space:nowrap"><a href="#" class="ac-act-edit" data-save-tx="' + t.id + '" title="save">✓</a> <a href="#" class="ac-act-del" data-cancel-tx="' + t.id + '" title="cancel">✕</a></td>';
     tr.innerHTML = acTagCells(tr.innerHTML); tr.classList.add('ac-editing');
     const fc = tr.querySelector('[data-f="postedOn"]'); if (fc) fc.focus();
   }
 
+  // A save the server refused stays in edit mode and says why, on a line of its own directly under the row
+  // (schSave's #sch_err pattern). It used to toast the reason and then acRefresh() on every path, which
+  // re-rendered the row from the saved data: the typed value vanished and the refusal looked like nothing happened.
+  function acEdClearError(tr) {
+    const next = tr.nextElementSibling;
+    if (next && next.classList.contains('ac-ed-err-row')) next.remove();
+    tr.classList.remove('has-err');
+    const errId = 'ac_ed_err_' + tr.dataset.rowTx;
+    tr.querySelectorAll('[aria-invalid], [aria-describedby="' + errId + '"]').forEach(el => {
+      el.removeAttribute('aria-invalid');
+      if (el.getAttribute('aria-describedby') === errId) el.removeAttribute('aria-describedby');
+    });
+  }
+  // `blameNumbers` is true for a 422: then the amount and the partner share are marked invalid, but only the
+  // ones changed in this edit (a refusal is about the numbers the user just typed, not the ones they left).
+  // `text` is shown as text, never as markup, and is the server's own sentence where there is one.
+  function acEdShowError(tr, text, blameNumbers) {
+    const errId = 'ac_ed_err_' + tr.dataset.rowTx;
+    const row = document.createElement('tr');
+    row.className = 'ac-ed-err-row'; row.setAttribute('role', 'row'); row.dataset.edErr = tr.dataset.rowTx;
+    const cell = document.createElement('td'); cell.setAttribute('role', 'cell'); cell.colSpan = AC_LED_CELLS.length;
+    const msg = document.createElement('div'); msg.id = errId; msg.className = 'mini bad-text ac-ed-err';
+    cell.appendChild(msg); row.appendChild(cell);
+    tr.after(row); tr.classList.add('has-err');
+    const save = tr.querySelector('[data-save-tx]');
+    if (save) save.setAttribute('aria-describedby', errId);
+    // The answer can come seconds after Save was pressed. Focus follows it only while the user is still waiting: on Save or
+    // Cancel, or on nothing (a tap on a link in Safari leaves focus on the body). Someone who has gone on to type in another
+    // field keeps their caret, and then the message announces itself, because no focus move is going to.
+    const here = document.activeElement, actions = save && save.closest('td');
+    const waiting = !here || here === document.body || !!(actions && actions.contains(here));
+    const blamed = !blameNumbers ? [] : ['amount', 'partnerOwed']
+      .map(f => tr.querySelector('.ac-ed[data-f="' + f + '"]'))
+      .filter(el => el && rn(el.value) !== rn(el.defaultValue));
+    blamed.forEach(el => {
+      el.setAttribute('aria-invalid', 'true'); el.setAttribute('aria-describedby', errId);
+      // The red goes on the first keystroke; the message stays, because it holds the numbers being corrected against.
+      el.addEventListener('input', () => el.removeAttribute('aria-invalid'), { once: true });
+    });
+    if (blamed.length && waiting) {
+      // The field carries the message (aria-invalid + aria-describedby), so the message is not also a live region.
+      msg.textContent = text;
+      const f = blamed[0]; f.focus(); f.setSelectionRange(f.value.length, f.value.length);   // caret at the end, nothing selected
+    } else {
+      // Nothing carries it by focus, so announce it; an alert that arrives already filled is not read by every screen reader.
+      msg.setAttribute('role', 'alert');
+      if (save && waiting) save.focus();
+      requestAnimationFrame(() => { msg.textContent = text; });
+    }
+  }
+  // Where a refusal goes. The reason belongs on the row, but only while that row is still the open editor. The ledger can be
+  // re-rendered while a save is in flight (another row's save, month paging, Cancel, the foreground resync), which replaces
+  // the row, and a line written under a row that is no longer on screen would show nowhere. Then it is a toast, in the
+  // server's own words when it gave any, and otherwise a closing sentence that does not claim the typed values are still there.
+  function acEdRefuse(tr, rowText, serverReason, blameNumbers) {
+    if (tr.isConnected && tr.classList.contains('ac-editing')) acEdShowError(tr, rowText, blameNumbers);
+    else showToast('Could not save this transaction. ' + (serverReason || 'Open it again to check what was saved, then retry.'));
+  }
+
   async function acSaveRow(id) {
     if (acWriteGuard()) return;
     const tr = document.querySelector('#ac_ledger tr[data-row-tx="' + id + '"], #ac_pend_ledger tr[data-row-tx="' + id + '"]'); if (!tr) return;
+    if (tr.dataset.saving) return;           // one save per row at a time: a second press while the PATCH is in flight sends nothing
     const body = {};
     tr.querySelectorAll('.ac-ed').forEach(el => {
       const f = el.dataset.f, v = el.value;
@@ -24753,15 +24830,29 @@ document.addEventListener('DOMContentLoaded', async () => {
       else if (f === 'tags') body.tags = v.split(',').map(s => s.trim().replace(/^#/, '')).filter(Boolean);
       else body[f] = v;                                      // postedOn, category (empty clears the category)
     });
-    // fetch() only rejects on a network failure, so a 4xx used to toast "Updated" over a save that
-    // never happened. Read the status and say so.
+    acEdClearError(tr);                      // the last try's reason is stale the moment Save is pressed again
+    tr.dataset.saving = '1';
     try {
-      const res = await fetch('/api/tracking/transactions/' + id, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-      if (!res.ok) { let d = ''; try { d = (await res.json()).detail; } catch (e) {} throw new Error(typeof d === 'string' && d ? d : 'HTTP ' + res.status); }
+      // fetch() rejects only when the request got no answer; a 4xx or 5xx RESOLVES, so the status has to be read
+      // (a 4xx used to toast "Updated" over a save that never happened).
+      const res = await fetch('/api/tracking/transactions/' + id, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
+      if (!res) { acEdRefuse(tr, 'Could not reach the server. Your changes are still here; press Save to try again.', '', false); return; }
+      if (!res.ok) {
+        if (res.status === 404) {            // the record is gone, so there is nothing left to keep editing; the refresh drops the row
+          showToast('This transaction no longer exists. It may have been deleted on another device.');
+          acRefresh();
+          return;
+        }
+        let detail = '';
+        try { const d = (await res.json()).detail; if (typeof d === 'string') detail = d.trim(); } catch (e) { detail = ''; }
+        acEdRefuse(tr, detail ? 'Could not save this transaction. ' + detail
+          : 'Could not save this transaction (server error ' + res.status + '). Your changes are still here; press Save to try again, or Cancel to keep the saved version.',
+          detail, res.status === 422);
+        return;                              // stay in edit mode with exactly what was typed: no refresh
+      }
       showToast('Updated');
-    }
-    catch (e) { showToast('Could not update: ' + e.message); }
-    acRefresh(); acLoadSuggest(); acLoadTags();
+      acRefresh(); acLoadSuggest(); acLoadTags();
+    } finally { delete tr.dataset.saving; }
   }
 
   function acWire() {

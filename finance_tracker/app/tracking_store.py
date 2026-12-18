@@ -2791,12 +2791,68 @@ def list_txns(conn, user_id, *, month=None, account_id=None, bucket=None, direct
     return dicts
 
 
+def _parts(n: int) -> str:
+    """'1 part' / '2 parts', for the split refusals."""
+    return f"{n} part" if n == 1 else f"{n} parts"
+
+
+def _require_other_legs_take_amount(conn, user_id, transfer_group, txn_id, amount_cents) -> None:
+    """Refuse (ValueError, worded for the person at the ledger editor) a new amount that
+    `_set_group_amount` would write onto another leg of `transfer_group` and break there: a split
+    leg would keep splits adding up to the old total, and a partner's share above the amount
+    would outgrow it. `txn_id` itself is skipped: update_txn judges that row from the request,
+    which can carry a new share this read would not see. Scoped to the caller's own rows. Reads
+    only, so a refusal leaves every leg untouched."""
+    legs = conn.execute(
+        "SELECT t.partner_owed_cents, "
+        "(SELECT COUNT(*) FROM txn_split s WHERE s.txn_id = t.id) AS n_splits "
+        "FROM txn t WHERE t.transfer_group = ? AND t.user_id = ? AND t.id != ? ORDER BY t.id",
+        (transfer_group, user_id, txn_id)).fetchall()
+    for leg in legs:
+        if leg["n_splits"]:
+            raise ValueError(
+                f"The other side of this card payment or transfer is split into {_parts(leg['n_splits'])}, "
+                "so the amount can't be changed. "
+                "Delete the card payment or transfer and enter it again at the new amount.")
+        partner = leg["partner_owed_cents"] or 0
+        if partner > amount_cents:
+            raise ValueError(
+                "The other side of this card payment or transfer carries your partner's share of "
+                f"${partner / 100:,.2f}, which is more than the new amount (${amount_cents / 100:,.2f}). "
+                "Lower that share first, or enter a larger amount.")
+
+
+def _set_group_amount(conn, user_id, transfer_group, txn_id, amount_cents) -> None:
+    """Write `amount_cents` to every leg of `transfer_group` (so both sides of a transfer keep
+    agreeing), or to `txn_id` alone when it has no group. Scoped to the caller's own rows. Does NOT
+    commit: the caller owns the transaction, so a row edit and its pair's amount land together."""
+    if transfer_group is not None:
+        conn.execute(
+            "UPDATE txn SET amount_cents = ? WHERE transfer_group = ? AND user_id = ?",
+            (amount_cents, transfer_group, user_id))
+    else:
+        conn.execute(
+            "UPDATE txn SET amount_cents = ? WHERE id = ? AND user_id = ?",
+            (amount_cents, txn_id, user_id))
+
+
 def update_txn(conn, user_id, txn_id, **fields) -> dict | None:
     """Patch a transaction in place (edit a mistyped amount, re-bucket, fix a category).
     Only known columns are updated; bucket/direction are validated. Scoped to the
     caller's own row: the UPDATE/SELECT both filter `AND user_id = ?`, so an id
     belonging to another user is indistinguishable from a nonexistent one (returns
-    None -> the endpoint layer maps this to 404, never leaking existence)."""
+    None -> the endpoint layer maps this to 404, never leaking existence).
+
+    An amount that really CHANGES keeps the invariants create_txn enforces on a new row: a split
+    row is refused (its legs would still sum to the old total, and month actuals read the legs),
+    the partner's share may not exceed the new amount, and the other leg(s) of a paired transfer
+    follow it exactly as update_card_payment does, in the same commit. A pair may not be set to
+    $0, which is also update_card_payment's rule. Because the pair follows, every OTHER leg of it
+    has to survive the new amount as well: one that is split, or carries a partner's share above
+    it, refuses the edit before anything is written. A partner's share that is SENT is held to the
+    same bound whether or not the amount changes: raising it above the amount the row keeps is
+    refused too. Each refusal raises a ValueError whose message is written for the person at the
+    ledger editor."""
     tags = fields.pop("tags", None)                          # tags aren't a txn column — set separately
     allowed = {"posted_on", "direction", "amount_cents", "bucket", "category",
                "description", "is_transfer", "transfer_group", "partner_owed_cents",
@@ -2833,6 +2889,61 @@ def update_txn(conn, user_id, txn_id, **fields) -> dict | None:
         ).fetchone()
         if has_splits:
             raise ValueError("refunds cannot be split")
+    # An amount EDIT has to keep what create_txn keeps true of a new row. This path used to rewrite
+    # amount_cents and nothing else: a split row kept legs summing to the OLD total (month actuals
+    # read the legs, so they kept counting it), a partner share could outgrow the charge, and one
+    # side of a paired transfer drifted from the other. It only counts as an edit when the figure
+    # really changes: the ledger editor re-sends the stored amount on every save, and a save that
+    # touches only the description must not be refused because the row happens to be split. The row
+    # is read scoped to the caller, so a foreign id skips all of this and falls through to the usual
+    # None (404) without hinting at what it holds.
+    # The partner's share is judged on a different trigger: whenever one is SENT it is held to the
+    # amount (the one sent beside it, else the stored one), moved or not, because the bound is about
+    # the two figures together. A pair that already fits passes untouched, which is what the editor's
+    # re-send of both on every save of an out row needs. A row the old edit path left with a share above
+    # its amount stays editable by a request that never mentions the share, and is refused by one that
+    # carries it, with the way out in the message.
+    new_amount = fields.get("amount_cents")
+    new_partner = fields.get("partner_owed_cents")
+    stored = None
+    before = None
+    group = None                            # the transfer pair an amount edit has to carry along
+    if new_amount is not None or new_partner is not None:
+        stored = conn.execute(
+            "SELECT * FROM txn WHERE id = ? AND user_id = ?", (txn_id, user_id)).fetchone()
+        if stored is not None and new_amount is not None and stored["amount_cents"] != new_amount:
+            before = stored
+    if before is not None:
+        # The pair an amount follows is the one the row belongs to AFTER this edit.
+        group = fields["transfer_group"] if "transfer_group" in fields else before["transfer_group"]
+        n_splits = conn.execute(
+            "SELECT COUNT(*) FROM txn_split WHERE txn_id = ?", (txn_id,)).fetchone()[0]
+        if n_splits:
+            # No splits column is writable here, so a request cannot bring new legs that add up.
+            raise ValueError(
+                f"This transaction is split into {_parts(n_splits)}, so its amount can't be changed. "
+                "Delete it and enter it again with new splits that add up to the new amount.")
+        # The share that arrives with the request wins over the stored one: the editor re-sends it.
+        partner = new_partner if new_partner is not None else (before["partner_owed_cents"] or 0)
+        if partner > new_amount:
+            raise ValueError(
+                f"The new amount (${new_amount / 100:,.2f}) is less than your partner's share "
+                f"(${partner / 100:,.2f}). Lower the partner's share too, or enter a larger amount.")
+        if group and new_amount <= 0:
+            # update_card_payment's rule (amount > 0), now on this path too. An unpaired row may still be $0.
+            raise ValueError(
+                "The amount of a card payment or transfer must be more than $0.00. "
+                "To remove it, delete it instead.")
+        if group:
+            # The checks above judged the row being edited; the fan-out below writes this amount
+            # onto every leg of the pair, so each of the others has to be able to hold it too.
+            _require_other_legs_take_amount(conn, user_id, group, txn_id, new_amount)
+    elif stored is not None and new_partner is not None and new_partner > stored["amount_cents"]:
+        # The amount is not moving (one that moves is judged above), so the share is what would
+        # break the row: it may not outgrow the charge it belongs to. Equal is fine, as in create_txn.
+        raise ValueError(
+            f"Your partner's share (${new_partner / 100:,.2f}) can't be more than the amount "
+            f"(${stored['amount_cents'] / 100:,.2f}). Lower the partner's share, or enter a larger amount.")
     sets, vals = [], []
     # A pending row that is CONFIRMED counts from the moment it is confirmed, not from when it was first
     # typed: account_balances compares a same-day flow's created_at with the balance snapshot's, so
@@ -2853,6 +2964,8 @@ def update_txn(conn, user_id, txn_id, **fields) -> dict | None:
         vals.append(txn_id)
         vals.append(user_id)
         conn.execute(f"UPDATE txn SET {', '.join(sets)} WHERE id = ? AND user_id = ?", vals)
+        if group:                           # a paired transfer: the other side follows, same commit
+            _set_group_amount(conn, user_id, group, txn_id, new_amount)
         conn.commit()
     row = conn.execute("SELECT * FROM txn WHERE id = ? AND user_id = ?", (txn_id, user_id)).fetchone()
     if row is None:
@@ -2946,15 +3059,7 @@ def update_card_payment(conn, user_id, in_leg_id, *, amount_cents, bucket) -> di
     # Earmark on IN-leg only
     conn.execute("UPDATE txn SET bucket = ? WHERE id = ? AND user_id = ?", (bucket, in_leg_id, user_id))
     # Amount on both legs (via transfer_group when present; otherwise just this row)
-    tg = row["transfer_group"]
-    if tg is not None:
-        conn.execute(
-            "UPDATE txn SET amount_cents = ? WHERE transfer_group = ? AND user_id = ?",
-            (amount_cents, tg, user_id))
-    else:
-        conn.execute(
-            "UPDATE txn SET amount_cents = ? WHERE id = ? AND user_id = ?",
-            (amount_cents, in_leg_id, user_id))
+    _set_group_amount(conn, user_id, row["transfer_group"], in_leg_id, amount_cents)
     conn.commit()
     updated = conn.execute(
         "SELECT * FROM txn WHERE id = ? AND user_id = ?", (in_leg_id, user_id)).fetchone()

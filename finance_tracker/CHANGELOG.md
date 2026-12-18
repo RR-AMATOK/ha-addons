@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.10.12
+
+**Fix: editing an amount keeps its splits and partner share intact, comma-decimal browsers no longer corrupt amounts, and Overview links are easier to see**
+
+- Changing a transaction's amount no longer breaks what is attached to it. A split transaction can no longer have its amount changed (delete it and enter it again instead), a new amount below the partner's share is refused, and changing one side of a card payment or transfer updates both sides together. When a save is refused, the row stays open with what you typed and the reason shows right under it.
+- If your browser writes decimals with a comma, saving a ledger row no longer rewrites the amount. Before, $100.00 could come back as $10,000.00, and $2,000.00 as $2.00.
+- The links on Overview now meet the contrast standard in all three themes, and they are underlined, so they no longer stand out by colour alone.
+
 ## 0.10.11
 
 **Fix: What-If keeps 2027 401(k) and HSA amounts, and saves the employer match**
