@@ -67,6 +67,8 @@
         "rate": 0.37
       }
     ],
+    "ltcg0pctUpper": 51050,
+    "ltcg15pctUpper": 563200,
     "fplSingle": 15650,
     "fplPerAdditionalPerson": 5500,
     "acaApplicablePct": [
@@ -143,13 +145,17 @@
         }
       ],
       "rothIraPhaseIn": 250000,
-      "rothIraPhaseOut": 260000
+      "rothIraPhaseOut": 260000,
+      "ltcg0pctUpper": 102100,
+      "ltcg15pctUpper": 633600
     }
   },
   "sources": {
     "fedStd": "https://www.irs.gov/newsroom/irs-releases-tax-inflation-adjustments-for-tax-year-2027-taxpayers-continue-to-benefit-from-the-working-families-tax-cuts",
     "fedBrackets": "https://www.irs.gov/newsroom/irs-releases-tax-inflation-adjustments-for-tax-year-2027-taxpayers-continue-to-benefit-from-the-working-families-tax-cuts",
-    "mfj": "https://www.irs.gov/newsroom/irs-releases-tax-inflation-adjustments-for-tax-year-2027-taxpayers-continue-to-benefit-from-the-working-families-tax-cuts (MFJ standard deduction and brackets); Roth IRA MFJ phase-in/out: https://www.irs.gov/newsroom/401k-limit-increases-to-25500-for-2027-ira-limit-remains-7500",
+    "ltcg0pctUpper": "https://www.irs.gov/irb/2026-48_IRB (Rev. Proc. 2026-35 section 3.03)",
+    "ltcg15pctUpper": "https://www.irs.gov/irb/2026-48_IRB (Rev. Proc. 2026-35 section 3.03)",
+    "mfj": "https://www.irs.gov/newsroom/irs-releases-tax-inflation-adjustments-for-tax-year-2027-taxpayers-continue-to-benefit-from-the-working-families-tax-cuts (MFJ standard deduction and brackets); Roth IRA MFJ phase-in/out: https://www.irs.gov/newsroom/401k-limit-increases-to-25500-for-2027-ira-limit-remains-7500; MFJ long-term capital gain breakpoints: https://www.irs.gov/irb/2026-48_IRB (Rev. Proc. 2026-35 section 3.03)",
     "ssBase": "https://www.ssa.gov/oact/cola/cbb.html",
     "addlMedThresh": "https://www.irs.gov/taxtopics/tc560",
     "k401Limit": "https://www.irs.gov/newsroom/401k-limit-increases-to-25500-for-2027-ira-limit-remains-7500",

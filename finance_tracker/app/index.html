@@ -3399,7 +3399,7 @@
       </div>
 
       <div class="row">
-        <label>Annual bonus <span class="hint">(expected; taxed separately, not in take-home)</span></label>
+        <label>Annual bonus <span class="hint">(expected; not in take-home)</span></label>
         <span class="input-pair"><input id="bonus" type="text" inputmode="decimal" data-fmt="usd" min="0" step="1000" value="0" /><span class="unit" data-toggle="bonus" title="Click to toggle $ / % of base salary">$</span></span>
       </div>
 
@@ -3465,7 +3465,7 @@
           <div class="row"><label class="mini">Ordinary dividends <span class="hint">(total, incl. qualified)</span></label><span class="input-pair"><input id="inv_odiv" type="text" inputmode="decimal" data-fmt="usd" value="0"/><span class="unit">$</span><span class="unit">/yr</span></span></div>
           <div class="row"><label class="mini">Qualified dividends <span class="hint">(of the above)</span></label><span class="input-pair"><input id="inv_qdiv" type="text" inputmode="decimal" data-fmt="usd" value="0"/><span class="unit">$</span><span class="unit">/yr</span></span></div>
           <div class="row"><label class="mini">Taxable interest</label><span class="input-pair"><input id="inv_int" type="text" inputmode="decimal" data-fmt="usd" value="0"/><span class="unit">$</span><span class="unit">/yr</span></span></div>
-          <div class="mini muted" style="margin:2px 0 8px">Long-term gains &amp; qualified dividends get 0/15/20%; the rest is ordinary. NIIT 3.8% applies over $200k MAGI. ESPP/RSU <i>sale</i> treatment (qualifying vs disqualifying) is not modeled.</div>
+          <div class="mini muted" style="margin:2px 0 8px">Long-term gains &amp; qualified dividends get 0/15/20%; the rest is ordinary. A bonus can raise this tax. NIIT 3.8% applies over $200k MAGI. ESPP/RSU <i>sale</i> treatment (qualifying vs disqualifying) is not modeled.</div>
           <div class="row"><label class="mini">Employer 401(k) match <span class="hint">(counts toward §415(c))</span></label><span class="input-pair"><input id="emp_match" type="text" inputmode="decimal" data-fmt="usd" value="0"/><span class="unit">$</span><span class="unit">/yr</span></span></div>
         </div>
       </details>
@@ -3718,8 +3718,8 @@
            the Summary tells — and since BUG-0104 it moves AGI, MAGI and the Roth cap, which made
            a separate card actively misleading: the two numbers that depend on each other were on
            different surfaces. Kept as its OWN SECTION rather than merged into the tiles above,
-           because its tax really is separate and folding it in would blur that. -->
-      <div class="subhead" id="t_bonus_head">Your bonus <span class="is-plain">— taxed separately, not in take-home</span></div>
+           because Total tax and take-home leave it out, and folding it in would blur that. -->
+      <div class="subhead" id="t_bonus_head">Your bonus <span class="is-plain">— not in total tax or take-home</span></div>
       <div class="tiles" id="t_bonus_tiles">
         <div class="tile"><div class="k">Gross bonus</div><div class="v mono" id="b_gross">—</div><div class="s" id="b_gross_sub"></div></div>
         <div class="tile bad"><div class="k">Bonus tax</div><div class="v mono" id="b_tax">—</div><div class="s" id="b_rate"></div></div>
@@ -3779,7 +3779,6 @@
       <div id="mo_out" class="mini" style="margin-top:10px">Pick accounts and calculate to see the per-paycheck plan and budget impact.</div>
     </section>
 
-    <!-- Bonus (one-time, taxed separately) -->
     <!-- Owed at filing: investment tax + supplemental under-withholding + §415(c) -->
     <section class="card" id="filingCard" style="display:none">
       <h2>Owed at filing <span class="mini" style="text-transform:none;font-weight:var(--fw-normal)">(not withheld from your paycheck)</span></h2>
@@ -7391,7 +7390,7 @@ function render(r) {
     }
   }
 
-  // Bonus (one-time, taxed separately) — only shown when a bonus is entered
+  // Bonus (one-time, not in total tax or take-home) — only shown when a bonus is entered
   const bn = r.bonus;
   if (bn && bn.gross > 0) {
     $('t_bonus_head').hidden = false; $('t_bonus_tiles').hidden = false;
@@ -7437,7 +7436,7 @@ function render(r) {
             ? `Projected withholding ${fmt$(sh.projectedWithholding)} already clears the ${fmt$(sh.target)} (110%-of-prior-year) target — you appear safe-harbored.`
             : `⚠ To clear the ${fmt$(sh.target)} safe-harbor target, pay <b>${fmt$(sh.shortfall)}</b> in estimates (≈ ${fmt$(sh.quarterly)}/quarter). Projected withholding: ${fmt$(sh.projectedWithholding)}.`)
           + '</div>'
-          + `<div class="mini muted" style="margin-top:4px">The 90%-of-current-year bar ≈ ${fmt$(sh.ninetyPctCurrent)} (lower, but based only on income modeled here — verify).</div>`;
+          + `<div class="mini muted" style="margin-top:4px">The 90%-of-current-year bar ≈ ${fmt$(sh.ninetyPctCurrent)} (based only on income modeled here — verify).</div>`;
       } else { shEl.style.display = 'none'; }
     } else { fc.style.display = 'none'; }
   }

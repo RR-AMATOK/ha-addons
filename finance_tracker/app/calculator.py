@@ -143,7 +143,7 @@ class Inputs:
     backdoor_roth: bool = False
 
     # Bonus / supplemental income.  Taxed at marginal rates stacked on top of
-    # regular wages.  Never changes take-home, total comp, or any wage base.
+    # regular wages.  Never changes take-home or any wage base.
     bonus: float = 0.0
     # BUG-0104. The bonus you EXPECT (above) and the bonus that ACTUALLY LANDED. Both exist
     # because a bonus is a guess until it is paid, and the number that decides Roth eligibility
@@ -173,7 +173,8 @@ class Inputs:
     qualified_dividends: float = 0.0   # 1099-DIV box 1b (subset of ordinary_dividends)
     ordinary_dividends: float = 0.0    # 1099-DIV box 1a (total, incl. qualified)
     taxable_interest: float = 0.0      # 1099-INT box 1 (taxed as ordinary)
-    # LTCG / qualified-dividend preferential-rate breakpoints (Single, 2026).
+    # LTCG / qualified-dividend preferential-rate breakpoints (Single, 2026). A fallback only: the
+    # server passes the requested tax year's figures from tax_data/<year>.json.
     ltcg_0pct_upper: float = 49_450.0  # total taxable income at/below which LTCG = 0%
     ltcg_15pct_upper: float = 545_500.0  # ... below which LTCG = 15% (20% above)
     # Net Investment Income Tax (§1411). Threshold is statutory, NOT inflation-indexed.
@@ -249,9 +250,11 @@ class Inputs:
 # stays open with the sourcing named: FTB Schedule Y / the 2026 CA indexed figures, verified
 # against the FTB publication, the way tax_data/<year>.json entries carry a `sources` string.
 #
-# LIMIT WORTH KNOWING WHEREVER THIS TABLE IS READ: these MFJ values live in CODE, not in
-# tax_data/<year>.json, so scripts/update_tax_values.py refreshes the single-filer constants each
-# year and leaves these frozen.
+# LIMIT WORTH KNOWING WHEREVER THIS TABLE IS READ: these are 2026 values in code. For the indexed
+# ones (std deduction, brackets, capital-gains breakpoints, Roth MAGI band) the server prefers
+# tax_data/<year>.json's values.mfj and falls back here only when a year file lacks a figure;
+# scripts/update_tax_values.py never writes values.mfj, so it is filled in by hand each year. The
+# NIIT and Add'l-Medicare thresholds are statutory, not indexed, and are read from here.
 FILING_STATUS_OVERRIDES: dict[str, dict] = {
     "mfj": {
         "fed_std_deduction": 32_200.0,
@@ -269,6 +272,7 @@ FILING_STATUS_OVERRIDES: dict[str, dict] = {
 # ---------- Bracket math ----------
 
 def apply_brackets(income: float, brackets: list[Bracket]) -> float:
+    """Tax on `income`; a base at or below zero owes nothing, so a deduction may take it negative."""
     if income <= 0:
         return 0.0
     tax = 0.0
@@ -297,6 +301,16 @@ def find_marginal(income: float, brackets: list[Bracket]) -> float:
 # ---------- Core ----------
 
 def calculate(i: Inputs) -> dict:
+    """Compute the annual wage, bonus and filing-time tax figures for `i`.
+
+    Federal income tax stacks income as one return does: wages, then the bonus, then ordinary
+    investment income, then long-term gains and qualified dividends. The standard deduction is
+    used once, in that order. `bonus.fedTax` is what the bonus adds on top of wages, and
+    `investment` holds what investment income adds on top of wages and the bonus. A negative
+    bonus counts as zero under investment income, so it never frees deduction for it.
+    `investment.ltcgAt0` includes the gains that the deduction covers. The three `ltcgAt*` figures
+    add up to `investment.preferentialIncome`, or are all zero when that is a net loss.
+    """
     # BUG-0104, resolved before anything reads it. One substitution here beats twenty call sites
     # each deciding for themselves which bonus they meant — the shape that lets two of them
     # disagree. `bonus_projected` is kept only to report it back.
@@ -466,6 +480,7 @@ def calculate(i: Inputs) -> dict:
 
     # Federal income tax
     fed_taxable = max(0.0, fed_wages - i.fed_std_deduction)
+    unused_std_deduction = max(0.0, i.fed_std_deduction - fed_wages)
     fed_tax = apply_brackets(fed_taxable, i.fed_brackets)
 
     # FICA
@@ -567,9 +582,9 @@ def calculate(i: Inputs) -> dict:
     hsa_employee_cap = max(0.0, hsa_legal - i.employer_hsa)
 
     # ----- Bonus: incremental (marginal) taxes stacked on top of regular wages -----
-    # The bonus is NOT reduced by any pre-tax deduction and does NOT change any
-    # wage base, take-home, total_comp, or the regular tax section above.
-    bonus_fed = apply_brackets(fed_taxable + i.bonus, i.fed_brackets) - fed_tax
+    # The bonus is NOT reduced by any payroll deduction and does NOT change any
+    # wage base, take-home, or the regular tax section above.
+    bonus_fed = apply_brackets(fed_taxable - unused_std_deduction + i.bonus, i.fed_brackets) - fed_tax
     # Bonus attributed to the PRIMARY earner only (TODO-247 locked scope: bonus is a
     # primary/household-level field, not split). It must ride the PRIMARY's own SS
     # headroom (fica_wages_primary), not the household-aggregate fica_wages — otherwise
@@ -631,7 +646,7 @@ def calculate(i: Inputs) -> dict:
     disp_nii = espp_cap_gain + rsu_cap_gain                        # cap gains only (ESPP comp excluded from NII)
 
     # ----- Investment income: capital gains, qualified dividends, interest, NIIT -----
-    # ISOLATED like the bonus — investment tax settles at FILING (it is not withheld),
+    # Investment tax settles at FILING (it is not withheld),
     # so NOTHING here touches take_home / total_tax / total_comp / any wage base. NIIT
     # uses its OWN MAGI (magi_niit, below) — deliberately distinct from the canonical
     # Roth-IRA MAGI computed after AGI, further down — so the two are never conflated.
@@ -642,11 +657,13 @@ def calculate(i: Inputs) -> dict:
     interest = max(0.0, i.taxable_interest)
     # Ordinary-rate income stacks on ordinary taxable income (incl. ESPP comp + short-term disposition gains).
     ordinary_additions = stcg + non_qual_div + interest + disp_ordinary + disp_st_gain
-    inv_ordinary_tax = apply_brackets(fed_taxable + ordinary_additions, i.fed_brackets) - fed_tax
+    investment_stack_base = fed_taxable - unused_std_deduction + max(0.0, i.bonus)
+    oti = investment_stack_base + ordinary_additions
+    tax_below_investments = apply_brackets(investment_stack_base, i.fed_brackets)
+    inv_ordinary_tax = apply_brackets(oti, i.fed_brackets) - tax_below_investments
     # Preferential income (LTCG + qualified dividends + long-term disposition gains) stacks ABOVE,
     # taxed at 0/15/20% by where it lands in the total-taxable-income stack.
     pref_income = ltcg + qual_div + disp_lt_gain
-    oti = fed_taxable + ordinary_additions
     pti_end = oti + pref_income
     ltcg_at_0 = max(0.0, min(pti_end, i.ltcg_0pct_upper) - oti)
     ltcg_at_15 = max(0.0, min(pti_end, i.ltcg_15pct_upper) - max(oti, i.ltcg_0pct_upper))
@@ -656,8 +673,7 @@ def calculate(i: Inputs) -> dict:
     net_investment_income = ltcg + stcg + i.ordinary_dividends + interest + disp_nii
     # BUG-0104. THE BONUS BELONGS HERE AND NOT IN `fed_wages`, and the distinction is the whole
     # subtlety. `fed_wages` is a WITHHOLDING base: the bonus is deliberately excluded from it so
-    # that `bonus_fed` can stack it marginally on top (`apply_brackets(fed_taxable + i.bonus) -
-    # fed_tax`). Adding it to `fed_wages` would tax it twice.
+    # that `bonus_fed` can stack it marginally on top. Adding it to `fed_wages` would tax it twice.
     #
     # AGI and MAGI are not wage bases. They are annual income, and a bonus is ordinary W-2 Box 1
     # wages — so leaving it out understated both. Measured before the fix: salary $150,000 with a
@@ -843,7 +859,7 @@ def calculate(i: Inputs) -> dict:
             "marginalAllIn": marginal_all_in,
         },
         # Bonus section: all values are zero when no bonus was provided.
-        # These figures are ISOLATED — they do not affect any value above.
+        # Not part of take-home, taxes or any wage base. Investment income is taxed on top of the bonus.
         "bonus": {
             "gross": i.bonus,
             "fedTax": bonus_fed,

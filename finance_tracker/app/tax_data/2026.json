@@ -2,7 +2,7 @@
   "year": 2026,
   "filingStatus": "single",
   "meta": {
-    "description": "IRS / SSA inflation-adjusted figures for tax year 2026 (single filer).",
+    "description": "IRS / SSA inflation-adjusted figures for tax year 2026 (single filer, with an optional mfj block).",
     "lastVerified": "2026-06-16",
     "note": "Editable estimates. Verify against the primary IRS/SSA sources below before relying for filing or withholding. Refresh with: python scripts/update_tax_values.py --year 2026 --write Healthcare figures (FPL, ACA applicable percentages, benchmark premium, IRMAA) added 2026-08-20; the 2026 ACA cliff is CURRENT LAW but extension legislation was under discussion, so treat acaSubsidyCliffFplPct as live policy rather than a settled constant.",
     "generatedBy": "researched + verified against IRS Rev. Proc. 2025-32, the 2026 retirement-limit release, Rev. Proc. 2025-19, and the SSA 2026 wage-base announcement"
@@ -53,6 +53,8 @@
         "rate": 0.37
       }
     ],
+    "ltcg0pctUpper": 49450,
+    "ltcg15pctUpper": 545500,
     "fplSingle": 15650,
     "fplPerAdditionalPerson": 5500,
     "acaApplicablePct": [
@@ -95,11 +97,18 @@
     "medicarePartBStandardMonthly": 202.9,
     "irmaaFirstTierMagiSingle": 109000,
     "irmaaLookbackYears": 2,
-    "medicareEligibilityAge": 65
+    "medicareEligibilityAge": 65,
+    "mfj": {
+      "ltcg0pctUpper": 98900,
+      "ltcg15pctUpper": 613700
+    }
   },
   "sources": {
     "fedStd": "https://www.irs.gov/newsroom/irs-releases-tax-inflation-adjustments-for-tax-year-2026-including-amendments-from-the-one-big-beautiful-bill",
     "fedBrackets": "https://www.irs.gov/newsroom/irs-releases-tax-inflation-adjustments-for-tax-year-2026-including-amendments-from-the-one-big-beautiful-bill",
+    "ltcg0pctUpper": "https://www.irs.gov/irb/2025-45_IRB (Rev. Proc. 2025-32 section 4.03)",
+    "ltcg15pctUpper": "https://www.irs.gov/irb/2025-45_IRB (Rev. Proc. 2025-32 section 4.03)",
+    "mfj": "https://www.irs.gov/irb/2025-45_IRB (MFJ long-term capital gain breakpoints, Rev. Proc. 2025-32 section 4.03)",
     "addlMedThresh": "https://www.irs.gov/taxtopics/tc560",
     "k401Limit": "https://www.irs.gov/newsroom/401k-limit-increases-to-24500-for-2026-ira-limit-increases-to-7500",
     "iraLimit": "https://www.irs.gov/newsroom/401k-limit-increases-to-24500-for-2026-ira-limit-increases-to-7500",

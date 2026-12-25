@@ -365,8 +365,9 @@ class InputModel(BaseModel):
     # SINGLE-FILER FIGURE — that is the whole of the BUG-0002/BUG-0009 fix. With a concrete
     # default the server could not tell "the caller sent the single value on purpose" from "the
     # caller sent nothing", so a request carrying filingStatus="mfj" and no constants silently got
-    # single-filer math LABELLED mfj. None means unset, and unset resolves through
-    # calc.Inputs.for_filing_status() below. Anything the caller actually sends still wins.
+    # single-filer math LABELLED mfj. None means unset, and unset resolves below from the tax year's
+    # per-status table (NIIT and Add'l-Medicare, which are not indexed, from
+    # calc.Inputs.for_filing_status()). Anything the caller actually sends still wins.
     fed_std_deduction: float | None = Field(None, alias="fedStd")
     fed_brackets: list[BracketModel] = Field(default_factory=list, alias="fedBrackets")
     # FICA
@@ -1231,8 +1232,9 @@ def _retirement_thresholds_for(*, magi: float, age: float, ordinary_income: floa
                                state_taxes_income: bool) -> dict:
     """Bridge tax_data/<year>.json into retirement_tax.compute_retirement_thresholds().
 
-    Every threshold is READ, never written here — the module has no literals of its own, so a
-    figure missing from the data file degrades to "no answer" rather than to a stale 2026 one.
+    When the data file lacks them, the standard deduction and the 0% capital-gains limit fall back
+    to 2026 figures. Any other missing figure reaches the engine as zero, an empty table or a
+    generic constant, which does not always read as "no answer".
     """
     d = _defaults_for_year(None)   # the LIVE year, deliberately: the retirement planner is "today"
     single = (d.get("filingStatusDefaults") or {}).get("single") or {}
@@ -1281,8 +1283,9 @@ def defaults(year: int | None = None) -> dict:
     """Return all server-side default rates, brackets, and limits so the UI can hydrate.
 
     Year-dependent figures (brackets, std deduction, contribution limits, SS base, Roth
-    MAGI band) are overlaid from tax_data/<year>.json when present — the literals below
-    are the fallback. Refresh the data file with scripts/update_tax_values.py.
+    MAGI band, capital-gains breakpoints ltcg0pctUpper / ltcg15pctUpper) are overlaid from
+    tax_data/<year>.json when present — the defaults in server.py and calculator.py are the
+    fallback. Refresh the data file with scripts/update_tax_values.py.
 
     `?year=YYYY` returns that year's figures (404 if no such data file); without it, the live
     year (_live_tax_year). Every response also carries `availableTaxYears`, `liveTaxYear` and
@@ -1318,7 +1321,11 @@ def _shipped_tables(d: dict) -> dict:
 
 
 def _defaults_for_year(year: int | None) -> dict:
-    """The /api/defaults body for one year (None = the live year), without the cross-year keys."""
+    """The /api/defaults body for one year (None = the live year), without the cross-year keys.
+
+    A figure the year file lacks falls back to its default, where it has one: written here, or in
+    calculator.py (dataclass defaults for single, FILING_STATUS_OVERRIDES for MFJ). The healthcare
+    figures have none."""
     if year is None:
         year = _live_tax_year()
     d = {
@@ -1331,6 +1338,8 @@ def _defaults_for_year(year: int | None) -> dict:
         "medRate": 0.0145,
         "addlMedThresh": 200_000,
         "addlMedRate": 0.009,
+        "ltcg0pctUpper": calc.Inputs.ltcg_0pct_upper,
+        "ltcg15pctUpper": calc.Inputs.ltcg_15pct_upper,
         # ---- California ----
         # ---- 2026 contribution limits ----
         "k401Limit": 24_500,
@@ -1364,9 +1373,9 @@ def _defaults_for_year(year: int | None) -> dict:
 
     # Per-filing-status federal defaults so the UI can repopulate the bracket table and
     # the NIIT / Add'l-Medicare / LTCG / Roth-MAGI thresholds when the user switches status.
-    # "single" mirrors the (possibly overlaid) values above; "mfj" layers the calculator's
-    # MFJ overrides so there is one source of truth (calc.FILING_STATUS_OVERRIDES), except the
-    # four figures the year file carries in its optional values.mfj object, which win.
+    # "single" mirrors the (possibly overlaid) values above; "mfj" takes the figures the year file
+    # carries in its optional values.mfj object (std deduction, brackets, Roth MAGI band, capital-
+    # gains breakpoints) and calc.FILING_STATUS_OVERRIDES for everything else.
     _mfj = calc.FILING_STATUS_OVERRIDES["mfj"]
     _mfj_brackets = (
         [{"upper": b["upper"], "rate": b["rate"]} for b in year_mfj["fedBrackets"]]
@@ -1379,8 +1388,8 @@ def _defaults_for_year(year: int | None) -> dict:
             "fedBrackets": d["fedBrackets"],
             "addlMedThresh": d["addlMedThresh"],
             "niitThreshold": 200_000,
-            "ltcg0pctUpper": 49_450,
-            "ltcg15pctUpper": 545_500,
+            "ltcg0pctUpper": d["ltcg0pctUpper"],
+            "ltcg15pctUpper": d["ltcg15pctUpper"],
             "rothIraPhaseIn": d["rothIraPhaseIn"],
             "rothIraPhaseOut": d["rothIraPhaseOut"],
         },
@@ -1389,8 +1398,8 @@ def _defaults_for_year(year: int | None) -> dict:
             "fedBrackets": _mfj_brackets,
             "addlMedThresh": _mfj["addl_medicare_threshold"],
             "niitThreshold": _mfj["niit_threshold"],
-            "ltcg0pctUpper": _mfj["ltcg_0pct_upper"],
-            "ltcg15pctUpper": _mfj["ltcg_15pct_upper"],
+            "ltcg0pctUpper": year_mfj.get("ltcg0pctUpper", _mfj["ltcg_0pct_upper"]),
+            "ltcg15pctUpper": year_mfj.get("ltcg15pctUpper", _mfj["ltcg_15pct_upper"]),
             "rothIraPhaseIn": year_mfj.get("rothIraPhaseIn", _mfj["roth_ira_phase_in"]),
             "rothIraPhaseOut": year_mfj.get("rothIraPhaseOut", _mfj["roth_ira_phase_out"]),
         },
@@ -1404,39 +1413,22 @@ def calculate_endpoint(inp: InputModel) -> dict:
     # silently apply) outside MFJ. Clamped HERE, server-side, rather than trusting the
     # client to only ever send it alongside filingStatus="mfj" — a switch-back-to-single
     # request in the UI must not carry a stale nonzero spouseSalary into the math.
-    #
-    # NOTE (adversarial-review finding E, TODO-247 fix round 2026-08-05): this is the
-    # FIRST place calculate_endpoint reads inp.filing_status at all, which invites the
-    # (wrong) inference that filing status is honored server-side generally. It is not.
-    # Below, fed_std_deduction / fed_brackets / addl_medicare_threshold / niit_threshold
-    # / ltcg thresholds / roth_ira phase-out are all still taken verbatim from `inp`
-    # (client-supplied) — filing_status is passed into calc.Inputs() for labeling only,
-    # NOT run through calc.Inputs.for_filing_status() to derive MFJ-correct federal
-    # constants server-side. A caller that sends filingStatus="mfj" without ALSO
-    # overriding fedBrackets/fedStd/etc. silently gets single-filer federal math
-    # mislabeled as MFJ. This is BUG-0002 (open, unassigned as of this writing) —
-    # intentionally NOT fixed here (out of scope for a spouse-salary clamp; it deserves
-    # its own change). filing_status is honored HERE — for the spouse_salary clamp only.
     spouse_salary = inp.spouse_salary if inp.filing_status == "mfj" else 0.0
 
-    # The status-correct baseline for every federal constant the caller left unset. `single` is the
-    # dataclass default; `mfj` layers calc.FILING_STATUS_OVERRIDES on top — the SAME table that
-    # builds the `filingStatusDefaults` the client repopulates from, so the two can never disagree.
-    # A value the caller actually sent always wins over it: the constants stay editable, which is
-    # the point of exposing them at all.
-    #
-    # KNOWN LIMIT, recorded rather than silently accepted: only four MFJ figures (fedStd,
-    # fedBrackets, rothIraPhaseIn/Out) can come from tax_data/<year>.json (its optional values.mfj
-    # object, used for them below); the rest (NIIT, LTCG bands, Add'l Medicare) still live in
-    # calculator.py and are frozen at 2026 until moved.
+    # The status-correct baseline for the two thresholds that are statutory rather than indexed
+    # (NIIT and Add'l-Medicare), which is why no year file is consulted for them. `single` is the
+    # dataclass default; `mfj` layers calc.FILING_STATUS_OVERRIDES on top. A value the caller
+    # actually sent always wins over it: the constants stay editable, which is the point of
+    # exposing them at all.
     _fs_base = calc.Inputs.for_filing_status(inp.filing_status)
     def _fs(sent, attr):
         return getattr(_fs_base, attr) if sent is None else sent
 
     # The tax year's data file supplies every year-indexed figure the caller did NOT send (default:
     # the live year). Resolved here, not in calculator.py, which stays pure: it only ever receives
-    # numbers. Fed std / brackets / Roth MAGI band come from the year file's per-status table so a
-    # `taxYear: 2027` request is not priced on 2026 brackets; a value the caller sent always wins.
+    # numbers. Fed std / brackets / Roth MAGI band / capital-gains breakpoints come from the year
+    # file's per-status table so a `taxYear: 2027` request is not priced on 2026 figures; a value the
+    # caller sent always wins.
     _year = _resolve_tax_year_or_422(inp.tax_year)
     _yd = _tax_year_figures(_year)
     _yfs = _yd["filingStatusDefaults"][inp.filing_status]
@@ -1492,8 +1484,8 @@ def calculate_endpoint(inp: InputModel) -> dict:
         qualified_dividends=inp.qualified_dividends,
         ordinary_dividends=inp.ordinary_dividends,
         taxable_interest=inp.taxable_interest,
-        ltcg_0pct_upper=_fs(inp.ltcg_0pct_upper, 'ltcg_0pct_upper'),
-        ltcg_15pct_upper=_fs(inp.ltcg_15pct_upper, 'ltcg_15pct_upper'),
+        ltcg_0pct_upper=_yr_fs(inp.ltcg_0pct_upper, "ltcg0pctUpper"),
+        ltcg_15pct_upper=_yr_fs(inp.ltcg_15pct_upper, "ltcg15pctUpper"),
         niit_threshold=_fs(inp.niit_threshold, 'niit_threshold'),
         espp_shares_sold=inp.espp_shares_sold,
         espp_purchase_price_per_share=inp.espp_purchase_price_per_share,

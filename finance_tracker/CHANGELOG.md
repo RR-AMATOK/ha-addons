@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.10.13
+
+**Fix: 2027 capital-gains limits, the unused part of your standard deduction, and tax on investments in a year with a bonus**
+
+- The 0% and 15% capital-gains limits now follow the tax year, so from 1 January your long-term gains and qualified dividends are no longer taxed with the 2026 limits. In 2027, for single filers, 0% applies up to $51,050 of taxable income and 15% up to $563,200. For married filing jointly it is $102,100 and $633,600. The 2026 limits do not change.
+- When your wages are below the standard deduction, the unused part now lowers the tax on your bonus and investment income. Before, it was lost. Example, single, 2026, no wages and a long-term gain of $60,000: the federal tax goes from $1,582.50 to $0.
+- Investment income is now taxed on top of your wages plus your bonus, as on one tax return, so a bonus can raise the tax on your gains and interest. Example, single, 2026, wages $480,000, bonus $100,000 and a long-term gain of $50,000: investment tax goes from $9,400 to $11,900.
+- The page no longer says your bonus is "taxed separately". It is still not part of total tax or take-home.
+- Known limit: when you sell ESPP or RSU shares at a loss, the tax shown can be too low or too high, because the $3,000 yearly loss limit and the way losses offset other gains are not handled correctly yet. In a year with a bonus, a short-term loss can now show even less tax than before. Don't rely on these figures for a sale at a loss until the fix, which is planned next.
+
 ## 0.10.12
 
 **Fix: editing an amount keeps its splits and partner share intact, comma-decimal browsers no longer corrupt amounts, and Overview links are easier to see**
