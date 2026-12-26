@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.10.14
+
+**Fix: tax on shares sold at a loss, and deletes that could take unrelated transactions with them**
+
+- When you sell ESPP or RSU shares at a loss, the loss now first reduces your gains. After that, at most $3,000 a year lowers your other income. This fixes the known limit about sales at a loss listed under 0.10.13.
+- Example, single, 2026, wages $80,000 and a long-term loss of $10,000 on RSU shares: $0 before, a saving of $660 now, with $7,000 carried forward.
+- If you had a short-term loss, the saving shown can now be smaller than before, because the $3,000 limit was missing. The same example with a short-term loss: a saving of $2,200 before, $660 now.
+- The page shows what carries forward to next year. The app does not use that amount in next year's figures.
+- The "Owed at filing" card now also opens for a sale that only saves you tax. It says "Back at filing" when the total is money back or less to pay, and it names any Washington tax that is still due.
+- ESPP shares sold too early to get the special ESPP tax treatment (the "Qualifying disposition" box is off), for less than they were worth when you bought them: your discount now counts in full as ordinary income, and the fall in price as a loss.
+- Losses no longer reduce your qualified dividends.
+- Deleting a transaction no longer also deletes unrelated ones that were left with an empty pairing label. Only a direct API call could leave an empty label, and the API now refuses to change the label of an existing transaction. Transactions that share a label, such as the same `transfer_group` in an import, are still deleted together.
+- Still not covered: losses carried in from earlier years, and wash sales (buying the same shares again shortly before or after selling them at a loss).
+- Known limit: just above the 0% band for long-term gains, the tax on gains can show slightly too high (by up to $57 on a joint return for 2026, and up to $58.50 for 2027).
+
 ## 0.10.13
 
 **Fix: 2027 capital-gains limits, the unused part of your standard deduction, and tax on investments in a year with a bonus**

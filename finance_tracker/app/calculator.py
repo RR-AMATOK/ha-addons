@@ -167,7 +167,8 @@ class Inputs:
     sec415c_limit: float = 72_000.0
 
     # ----- Investment income (taxed at FILING, isolated from the paycheck) -----
-    # Net figures after intra-category offsets; loss-netting / $3k deduction not modeled.
+    # Recurring amounts, each net of its own kind; a negative gain figure counts as zero.
+    # calculate() nets the two gain figures with the share-sale results, as Schedule D does.
     long_term_gains: float = 0.0       # net LTCG (Schedule D line 15 if > 0)
     short_term_gains: float = 0.0      # net STCG (taxed as ordinary)
     qualified_dividends: float = 0.0   # 1099-DIV box 1b (subset of ordinary_dividends)
@@ -180,6 +181,7 @@ class Inputs:
     # Net Investment Income Tax (§1411). Threshold is statutory, NOT inflation-indexed.
     niit_threshold: float = 200_000.0  # single filer MAGI threshold
     niit_rate: float = 0.038
+    capital_loss_limit: float = 3_000.0  # §1211(b): statutory, not indexed, the same single or joint
     # Supplemental-wage flat federal withholding rate (bonus/RSU vests under $1M).
     supplemental_withholding_rate: float = 0.22
 
@@ -308,8 +310,22 @@ def calculate(i: Inputs) -> dict:
     used once, in that order. `bonus.fedTax` is what the bonus adds on top of wages, and
     `investment` holds what investment income adds on top of wages and the bonus. A negative
     bonus counts as zero under investment income, so it never frees deduction for it.
-    `investment.ltcgAt0` includes the gains that the deduction covers. The three `ltcgAt*` figures
-    add up to `investment.preferentialIncome`, or are all zero when that is a net loss.
+    `investment.ltcgAt0` includes the gains that the deduction covers, and the three `ltcgAt*`
+    figures add up to `investment.preferentialIncome`.
+
+    Share-sale results and recurring gains are netted as on Schedule D: short-term, long-term, then
+    across. At most `capital_loss_limit` of a remaining net loss comes off ordinary income and AGI,
+    so `investment.totalInvestmentTax` is negative when that saves more than the other investment
+    income costs. Qualified dividends are never netted. `investment.capitalLoss` gives the two
+    signed nets, the amount deducted and what carries to next year. The carry is larger than the
+    net loss less `deducted` when taxable income is too low to use the whole deduction.
+
+    When neither net is negative there is nothing to net: the recurring amounts and the sale
+    amounts are added separately, not summed into the two nets first, so those results stay exactly
+    the same as without netting, to the last bit.
+
+    Two figures are not netted this way. The Washington excise counts long-term results only, and
+    `limits.rothIraMagi` ignores share sales.
     """
     # BUG-0104, resolved before anything reads it. One substitution here beats twenty call sites
     # each deciding for themselves which bonus they meant — the shape that lets two of them
@@ -626,7 +642,8 @@ def calculate(i: Inputs) -> dict:
 
     # ----- ESPP / RSU dispositions (share SALES) — isolated, owed at filing -----
     # ESPP qualifying: ordinary/share = min(sale−price, grant_fmv−price) (lesser-of); rest LTCG.
-    # ESPP disqualifying: ordinary/share = min(purchase_fmv−price, sale−price); rest cap gain.
+    # ESPP disqualifying: ordinary/share = purchase_fmv−price, whatever the sale price (Pub. 525);
+    # rest cap gain or loss over the purchase FMV.
     # RSU sale: pure capital gain over the vest-date basis (vest was already W-2). The ESPP
     # ordinary portion is COMP income (ordinary rate) but NOT FICA at sale and NOT in NII.
     espp_n = i.espp_shares_sold
@@ -635,7 +652,7 @@ def calculate(i: Inputs) -> dict:
         espp_ord_ps = max(0.0, min(espp_spread, i.espp_grant_fmv_per_share - i.espp_purchase_price_per_share))
         espp_cap_long = True
     else:
-        espp_ord_ps = max(0.0, min(i.espp_purchase_fmv_per_share - i.espp_purchase_price_per_share, espp_spread))
+        espp_ord_ps = max(0.0, i.espp_purchase_fmv_per_share - i.espp_purchase_price_per_share)
         espp_cap_long = i.espp_disq_gain_long_term
     espp_ordinary = espp_ord_ps * espp_n
     espp_cap_gain = (espp_spread - espp_ord_ps) * espp_n          # signed (negative = loss)
@@ -655,22 +672,43 @@ def calculate(i: Inputs) -> dict:
     ltcg = max(0.0, i.long_term_gains)
     stcg = max(0.0, i.short_term_gains)
     interest = max(0.0, i.taxable_interest)
+    net_short = stcg + disp_st_gain
+    net_long = ltcg + disp_lt_gain
+    net_capital = net_short + net_long
+    loss_deducted = min(max(0.0, -net_capital), i.capital_loss_limit)
+    st_amount = stcg
+    st_sale_amount = disp_st_gain
+    lt_amount = ltcg
+    lt_sale_amount = disp_lt_gain
+    sale_nii = disp_nii
+    if net_short < 0 or net_long < 0:
+        st_sale_amount = lt_sale_amount = sale_nii = 0.0
+        if net_capital < 0:
+            st_amount, lt_amount = -loss_deducted, 0.0
+        elif net_short < 0:
+            st_amount, lt_amount = 0.0, net_capital
+        else:
+            st_amount, lt_amount = net_capital, 0.0
     # Ordinary-rate income stacks on ordinary taxable income (incl. ESPP comp + short-term disposition gains).
-    ordinary_additions = stcg + non_qual_div + interest + disp_ordinary + disp_st_gain
+    ordinary_additions = st_amount + non_qual_div + interest + disp_ordinary + st_sale_amount
     investment_stack_base = fed_taxable - unused_std_deduction + max(0.0, i.bonus)
     oti = investment_stack_base + ordinary_additions
     tax_below_investments = apply_brackets(investment_stack_base, i.fed_brackets)
     inv_ordinary_tax = apply_brackets(oti, i.fed_brackets) - tax_below_investments
     # Preferential income (LTCG + qualified dividends + long-term disposition gains) stacks ABOVE,
     # taxed at 0/15/20% by where it lands in the total-taxable-income stack.
-    pref_income = ltcg + qual_div + disp_lt_gain
+    pref_income = lt_amount + qual_div + lt_sale_amount
     pti_end = oti + pref_income
+    loss_used_this_year = min(loss_deducted, max(0.0, pti_end + loss_deducted))
+    carry_short = max(0.0, -net_short - loss_used_this_year - max(0.0, net_long))
+    carry_long = max(0.0, -net_long - max(0.0, net_short) - max(0.0, loss_used_this_year - max(0.0, -net_short)))
     ltcg_at_0 = max(0.0, min(pti_end, i.ltcg_0pct_upper) - oti)
     ltcg_at_15 = max(0.0, min(pti_end, i.ltcg_15pct_upper) - max(oti, i.ltcg_0pct_upper))
     ltcg_at_20 = max(0.0, pti_end - max(oti, i.ltcg_15pct_upper))
     ltcg_tax = ltcg_at_15 * 0.15 + ltcg_at_20 * 0.20
     # NIIT (§1411): 3.8% on the LESSER of net investment income or (MAGI − threshold).
-    net_investment_income = ltcg + stcg + i.ordinary_dividends + interest + disp_nii
+    signed_investment_income = lt_amount + st_amount + i.ordinary_dividends + interest + sale_nii
+    net_investment_income = max(0.0, signed_investment_income)
     # BUG-0104. THE BONUS BELONGS HERE AND NOT IN `fed_wages`, and the distinction is the whole
     # subtlety. `fed_wages` is a WITHHOLDING base: the bonus is deliberately excluded from it so
     # that `bonus_fed` can stack it marginally on top. Adding it to `fed_wages` would tax it twice.
@@ -680,7 +718,7 @@ def calculate(i: Inputs) -> dict:
     # $30,000 bonus reported MAGI $150,000 and a Roth cap of $7,500, when the true MAGI is
     # $180,000, above the $168,000 phase-out, and the correct cap is $0. The app was telling
     # someone they could make a contribution the IRS charges 6% a year to unwind.
-    magi_niit = fed_wages + i.bonus + net_investment_income + disp_ordinary   # ESPP comp raises MAGI but not NII
+    magi_niit = fed_wages + i.bonus + signed_investment_income + disp_ordinary   # ESPP comp raises MAGI but not NII
     niit = max(0.0, min(net_investment_income, max(0.0, magi_niit - i.niit_threshold)) * i.niit_rate)
     # WA capital-gains excise (filing-time, like the rest of this section): LONG-TERM
     # gains only — STCG, dividends, interest, and W-2 stock comp are out of scope.
@@ -694,12 +732,12 @@ def calculate(i: Inputs) -> dict:
         )
     investment_tax = inv_ordinary_tax + ltcg_tax + niit + wa_capgains_tax
     total_investment_income = ordinary_additions + pref_income
-    inv_eff = investment_tax / total_investment_income if total_investment_income > 0 else 0.0
+    inv_eff = max(0.0, investment_tax) / total_investment_income if total_investment_income > 0 else 0.0
 
     # AGI: Box-1 wages + all 1040 investment income (incl. the disposition explorer —
     # see disp_ordinary/disp_st_gain/disp_lt_gain, above). Equals magi_niit for the
-    # modeled inputs (no foreign-income addbacks). AGI DIFFERS from the canonical Roth
-    # MAGI below exactly when the explorer holds a sale — see that block's rationale.
+    # modeled inputs (no foreign-income addbacks). AGI can DIFFER from the canonical Roth
+    # MAGI below only when the explorer holds a sale — see that block's rationale.
     agi = fed_wages + i.bonus + total_investment_income   # BUG-0104: Box 1 includes the bonus
 
     # ----- Roth IRA MAGI + phase-out (Single) -----
@@ -716,8 +754,8 @@ def calculate(i: Inputs) -> dict:
     # flip a REAL Roth-eligibility determination — unacceptable given the 6%/yr IRS
     # excise on an excess/ineligible contribution. AGI (above) is the filing-year
     # estimate and DOES keep disposition income; that asymmetry is the design, not a
-    # bug — it's why roth_magi == agi when the explorer is empty, and
-    # roth_magi == agi − (disp_ordinary + disp_st_gain + disp_lt_gain) when it isn't.
+    # bug — it's why roth_magi == agi when the explorer is empty, and why agi − roth_magi
+    # is the sales' netted effect (ESPP comp plus what netting lets through) when it isn't.
     #
     # This block was formerly ABOVE the investment-income section (pre-2026-07-26) and
     # used `magi = fed_wages` only (D1 defect, TODO-244) — moved here because the
@@ -885,8 +923,8 @@ def calculate(i: Inputs) -> dict:
             "qualifiedDividends": i.qualified_dividends,
             "ordinaryDividends": i.ordinary_dividends,
             "taxableInterest": i.taxable_interest,
-            "ordinaryAdditions": ordinary_additions,        # STCG + non-qual div + interest
-            "preferentialIncome": pref_income,              # LTCG + qualified dividends
+            "ordinaryAdditions": ordinary_additions,        # netted short-term (may be < 0) + non-qual div + interest + ESPP
+            "preferentialIncome": pref_income,              # netted LTCG + qualified dividends
             "netInvestmentIncome": net_investment_income,
             "magiNiit": magi_niit,
             "ltcgAt0": ltcg_at_0,
@@ -898,6 +936,14 @@ def calculate(i: Inputs) -> dict:
             "waCapGainsTax": wa_capgains_tax,
             "totalInvestmentTax": investment_tax,
             "effectiveRate": inv_eff,
+            "capitalLoss": {
+                "netShortTerm": net_short,
+                "netLongTerm": net_long,
+                "deducted": loss_deducted,
+                "carryShortTerm": carry_short,
+                "carryLongTerm": carry_long,
+                "carryForward": carry_short + carry_long,
+            },
         },
         # ESPP / RSU share sales. Amounts feed the investment section above; zero by default.
         "dispositions": {

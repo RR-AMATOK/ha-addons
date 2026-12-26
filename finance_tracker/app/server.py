@@ -1713,6 +1713,11 @@ class SnapshotModel(BaseModel):
 
 
 class TransactionUpdateModel(BaseModel):
+    """PATCH /api/tracking/transactions/{txn_id} body.
+
+    ``transferGroup`` is declared so that a request carrying it can be refused; an undeclared
+    field would be dropped without the caller learning of it.
+    """
     posted_on: str | None = Field(None, alias="postedOn")
     account_id: int | None = Field(None, alias="accountId")
     direction: Literal["in", "out"] | None = None
@@ -1923,6 +1928,11 @@ def list_tags_endpoint(request: Request = None) -> dict:
 @app.patch("/api/tracking/transactions/{txn_id}")
 def update_txn_endpoint(txn_id: int, m: TransactionUpdateModel, request: Request = None) -> dict:
     scope = resolve_user(request)["scopeId"]
+    if "transfer_group" in m.model_fields_set:
+        raise HTTPException(
+            status_code=422,
+            detail="transferGroup can't be changed: it pairs the two sides of a card payment or "
+                   "transfer and is set when they are created. Send the request without it.")
     fields = {}
     for k, v in m.model_dump(by_alias=False).items():
         if v is None:

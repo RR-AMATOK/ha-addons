@@ -3465,7 +3465,7 @@
           <div class="row"><label class="mini">Ordinary dividends <span class="hint">(total, incl. qualified)</span></label><span class="input-pair"><input id="inv_odiv" type="text" inputmode="decimal" data-fmt="usd" value="0"/><span class="unit">$</span><span class="unit">/yr</span></span></div>
           <div class="row"><label class="mini">Qualified dividends <span class="hint">(of the above)</span></label><span class="input-pair"><input id="inv_qdiv" type="text" inputmode="decimal" data-fmt="usd" value="0"/><span class="unit">$</span><span class="unit">/yr</span></span></div>
           <div class="row"><label class="mini">Taxable interest</label><span class="input-pair"><input id="inv_int" type="text" inputmode="decimal" data-fmt="usd" value="0"/><span class="unit">$</span><span class="unit">/yr</span></span></div>
-          <div class="mini muted" style="margin:2px 0 8px">Long-term gains &amp; qualified dividends get 0/15/20%; the rest is ordinary. A bonus can raise this tax. NIIT 3.8% applies over $200k MAGI. ESPP/RSU <i>sale</i> treatment (qualifying vs disqualifying) is not modeled.</div>
+          <div class="mini muted" style="margin:2px 0 8px">Long-term gains &amp; qualified dividends get 0/15/20%; the rest is ordinary. A bonus can raise this tax. NIIT 3.8% applies over $200k MAGI. Enter capital gains here, not losses: a negative gain counts as 0. ESPP and RSU sales go under <b>Equity sales &amp; estimated tax</b>.</div>
           <div class="row"><label class="mini">Employer 401(k) match <span class="hint">(counts toward §415(c))</span></label><span class="input-pair"><input id="emp_match" type="text" inputmode="decimal" data-fmt="usd" value="0"/><span class="unit">$</span><span class="unit">/yr</span></span></div>
         </div>
       </details>
@@ -3483,7 +3483,7 @@
           <div class="row"><label class="mini">FMV at grant / share</label><span class="input-pair"><input id="espp_gfmv" type="text" inputmode="decimal" data-fmt="usd" value="0"/><span class="unit">$</span></span></div>
           <div class="row"><label class="mini">Sale price / share</label><span class="input-pair"><input id="espp_sp" type="text" inputmode="decimal" data-fmt="usd" value="0"/><span class="unit">$</span></span></div>
           <div class="row"><label class="mini" for="espp_qual">Qualifying disposition <span class="hint">(&gt;2yr grant &amp; &gt;1yr purchase)</span></label><input id="espp_qual" type="checkbox" checked></div>
-          <div class="row"><label class="mini" for="espp_lt">If disqualifying, gain is long-term</label><input id="espp_lt" type="checkbox"></div>
+          <div class="row"><label class="mini" for="espp_lt">If disqualifying, gain or loss is long-term</label><input id="espp_lt" type="checkbox"></div>
 
           <div class="subhead">RSU shares sold</div>
           <div class="row"><label class="mini">Shares sold</label><span class="input-pair"><input id="rsu_shares" type="text" inputmode="decimal" data-fmt="usd" value="0"/><span class="unit">sh</span></span></div>
@@ -3491,6 +3491,7 @@
           <div class="row"><label class="mini">Sale price / share</label><span class="input-pair"><input id="rsu_sp" type="text" inputmode="decimal" data-fmt="usd" value="0"/><span class="unit">$</span></span></div>
           <div class="row"><label class="mini" for="rsu_lt">Long-term <span class="hint">(held &gt;1yr after vest)</span></label><input id="rsu_lt" type="checkbox" checked></div>
           <div class="mini muted" style="margin:2px 0 8px">RSU vest income is already in your wages — this is just the gain/loss since vesting.</div>
+          <div class="mini muted" id="eq_loss_hint" style="margin:2px 0 8px">A loss is first taken off your gains. After that, up to $3,000 a year can lower your other income. The rest carries forward.</div>
 
           <div class="subhead">Estimated tax / safe harbor</div>
           <div class="row"><label class="mini">Prior-year total federal tax</label><span class="input-pair"><input id="py_tax" type="text" inputmode="decimal" data-fmt="usd" value="0"/><span class="unit">$</span></span></div>
@@ -3781,16 +3782,18 @@
 
     <!-- Owed at filing: investment tax + supplemental under-withholding + §415(c) -->
     <section class="card" id="filingCard" style="display:none">
-      <h2>Owed at filing <span class="mini" style="text-transform:none;font-weight:var(--fw-normal)">(not withheld from your paycheck)</span></h2>
+      <h2><span id="f_head">Owed at filing </span><span class="mini" id="f_head_sub" style="text-transform:none;font-weight:var(--fw-normal)">(not withheld from your paycheck)</span></h2>
       <div class="tiles">
-        <div class="tile bad"><div class="k">Investment tax</div><div class="v mono" id="f_invtax">—</div><div class="s" id="f_invtax_sub"></div></div>
+        <div class="tile bad" id="f_invtax_tile"><div class="k">Investment tax</div><div class="v mono" id="f_invtax">—</div><div class="s" id="f_invtax_sub"></div></div>
         <div class="tile"><div class="k">Bonus under-withholding</div><div class="v mono" id="f_uw">—</div><div class="s">22% flat vs. your marginal</div></div>
-        <div class="tile warn"><div class="k">Total owed at filing</div><div class="v mono" id="f_total">—</div><div class="s">pay via estimates</div></div>
+        <div class="tile warn" id="f_total_tile"><div class="k" id="f_total_k">Total owed at filing</div><div class="v mono" id="f_total">—</div><div class="s" id="f_total_sub">pay via estimates</div></div>
       </div>
       <div id="f_invdetail" class="mini muted" style="margin-top:8px"></div>
+      <p id="f_lossnote" class="mini" style="margin:8px 0 0" hidden></p>
       <div id="f_415c" class="warn-box" style="display:none;margin-top:8px"></div>
       <div id="f_safeharbor" style="display:none;margin-top:10px"></div>
     </section>
+    <div id="f_live" class="sr-only" role="status" aria-live="polite"></div>
 
     <!-- Wages -->
     <section class="card" id="tax_wagebase_card">
@@ -5352,7 +5355,7 @@ const TAB_SCREENS = {
         // elections card on Max out, WA vs TX, Tax tables AND Job change. Listed beside the other
         // two paycheck-deduction cards, which is where it belongs by meaning.
         'tax_pretax_card', 'tax_posttax_card', 'tax_other_elections_card', 'tax_additions_card',
-        'tax_summary_card', 'filingCard',
+        'tax_summary_card', 'filingCard', 'f_live',
         'tax_wagebase_card', 'tax_breakdown_card', 'tax_cashflow_card'] },
     { key: 'maxout', label: 'Max out',    sections: ['maxoutCard'],     solo: true },
     { key: 'wavtx',  label: 'WA vs TX',   sections: ['sx_card'],        solo: true },
@@ -6959,7 +6962,7 @@ function updateLimitHints() {
       // ESPP/RSU disposition is EXCLUDED from this MAGI by design, so callers near the cliff
       // should know the figure doesn't reflect an explored sale.
       const disp = t.dispositions || {};
-      const dispHeld = Math.abs((disp.addedOrdinaryIncome || 0) + (disp.addedShortTermGain || 0) + (disp.addedLongTermGain || 0)) > 0.5;
+      const dispHeld = [disp.addedOrdinaryIncome, disp.addedShortTermGain, disp.addedLongTermGain].some(v => Math.abs(v || 0) > 0.5);
       const hedge = dispHeld ? ' (excludes the sale explorer)' : '';
       let suffix;
       if (over) {
@@ -7281,6 +7284,17 @@ function setStatus(msg, isErr = false) {
 }
 
 // ---------- Render ----------
+let filingUserHasEdited = false;
+let filingSayTimer = 0;
+function announceFilingLoss(text) {
+  const live = $('f_live');
+  if (!live) return;
+  clearTimeout(filingSayTimer);
+  if (!text) { if (live.textContent) live.textContent = ''; return; }
+  if (!filingUserHasEdited || live.textContent === text) return;
+  filingSayTimer = setTimeout(() => { live.textContent = text; }, 1000);
+}
+
 function render(r) {
   window.__taxResult = r;   // stash for the Budget tab's "Use Tax take-home" seed + the Overview
   // The Tax strip carries take-home, and on the Tax-tables screen it is the ONLY place the
@@ -7325,19 +7339,20 @@ function render(r) {
   // ONLY remaining difference is the ESPP/RSU disposition explorer, which AGI keeps and the
   // canonical Roth MAGI deliberately excludes (a "what-if-I-sell" scratchpad must never flip a
   // real eligibility determination). So AGI == MAGI whenever the explorer is empty (the common
-  // case — no gap line shown), and AGI − MAGI == exactly the explored sale's added income
-  // otherwise. Relationship shown on the AGI tile; color-cue only the MAGI cliff.
+  // case — no gap line shown), and otherwise AGI − MAGI is the explored sale's netted effect.
+  // A gap of 0 does not prove the explorer is empty: ESPP income and a deducted loss can cancel.
+  // Relationship shown on the AGI tile; color-cue only the MAGI cliff.
   (function(){
     const tile = $('t_magi_tile'); if (!tile) return;
     const magi = r.limits.rothIraMagi, inn = r.limits.rothIraPhaseIn, out = r.limits.rothIraPhaseOut;
     const agi = (r.limits.agi != null) ? r.limits.agi : magi;   // defensive: fall back to magi
     if ($('t_agi')) $('t_agi').textContent = fmt$(agi);
     if ($('t_agi_sub')) {
-      const gap = agi - magi;   // now == the explored disposition's added income only (>0 gain, <0 loss)
+      const gap = agi - magi;   // the explored sale's netted effect on AGI (>0 raises it, <0 lowers it)
       let rel;
-      if (Math.abs(gap) <= 0.5) rel = '';   // explorer empty — AGI == MAGI, nothing to explain
+      if (Math.abs(gap) <= 0.5) rel = '';   // the sale does not change AGI, or there is none
       else if (gap > 0) rel = `MAGI excludes your explored sale (+${fmt$(gap)} in AGI)`;
-      else rel = `MAGI excludes your explored loss (${fmt$(-gap)} less in AGI)`;
+      else rel = `MAGI excludes your explored sale (${fmt$(-gap)} less in AGI this year)`;
       $('t_agi_sub').textContent = rel;
     }
     $('t_magi').textContent = fmt$(magi);
@@ -7408,37 +7423,96 @@ function render(r) {
   const invTax = inv.totalInvestmentTax || 0;
   const uw = (bn && bn.gross > 0) ? (bn.underWithholding || 0) : 0;
   const over415 = L.sec415cOverage || 0;
+  const cl = inv.capitalLoss || {};
+  const ded = cl.deducted || 0, carry = cl.carryForward || 0;
+  const hasLoss = Math.round(ded) > 0 || Math.round(carry) > 0;
+  const total = invTax + Math.max(0, uw);
+  const invRounded = Math.round(invTax), totalRounded = Math.round(total);
+  const money = v => fmt$(Math.round(v) ? v : 0);
+  const waRounded = Math.round(inv.waCapGainsTax || 0);
+  const federalSaving = waRounded - totalRounded;
+  const waStillOwed = waRounded > 0 && federalSaving > 0;
+  const eO = (disp.espp || {}).ordinaryIncome || 0, eC = (disp.espp || {}).capitalGain || 0;
+  const rC = (disp.rsu || {}).capitalGain || 0;
+  const esppFell = eC <= -0.5 && eO >= 0.5;
   const fc = $('filingCard');
   if (fc) {
-    if (invTax > 0 || uw > 0 || over415 > 0 || (sh.priorYearFedTax || 0) > 0) {
-      fc.style.display = '';
-      $('f_invtax').textContent = fmt$(invTax);
-      $('f_invtax_sub').textContent = invTax > 0 ? `LTCG ${fmt$(inv.ltcgTax)} · NIIT ${fmt$(inv.niit)} · ord ${fmt$(inv.ordinaryPortionTax)}` + (inv.waCapGainsTax > 0 ? ` · WA excise ${fmt$(inv.waCapGainsTax)}` : '') : '—';
-      $('f_uw').textContent = fmt$(uw);
-      $('f_total').textContent = fmt$(invTax + Math.max(0, uw));
-      const esppOrd = (disp.addedOrdinaryIncome || 0);
-      $('f_invdetail').textContent = invTax > 0
-        ? `On ${fmt$((inv.ordinaryAdditions || 0) + (inv.preferentialIncome || 0))} of investment income (NIIT MAGI ${fmt$(inv.magiNiit)})` + (esppOrd > 0 ? `, incl. ${fmt$(esppOrd)} ESPP ordinary income from share sales` : '') + `. Paid via quarterly estimates or at filing — not withheld.`
-        : '';
-      const w415 = $('f_415c');
-      if (over415 > 0) {
-        w415.style.display = '';
-        w415.innerHTML = `⚠ <b>§415(c) over by ${fmt$(over415)}</b> — total 401(k) additions ${fmt$(L.sec415cAdditions)} exceed the ${fmt$(L.sec415cLimit)} annual limit. Reduce after-tax (mega-backdoor) contributions.`;
-      } else { w415.style.display = 'none'; }
-      // Safe-harbor / estimated-tax (110%-of-prior-year)
-      const shEl = $('f_safeharbor');
-      if ((sh.priorYearFedTax || 0) > 0) {
-        shEl.style.display = '';
-        const covered = (sh.shortfall || 0) <= 0;
-        shEl.innerHTML = '<div class="subhead">Estimated-tax safe harbor</div>'
-          + '<div class="' + (covered ? 'note-box' : 'warn-box') + '">'
-          + (covered
-            ? `Projected withholding ${fmt$(sh.projectedWithholding)} already clears the ${fmt$(sh.target)} (110%-of-prior-year) target — you appear safe-harbored.`
-            : `⚠ To clear the ${fmt$(sh.target)} safe-harbor target, pay <b>${fmt$(sh.shortfall)}</b> in estimates (≈ ${fmt$(sh.quarterly)}/quarter). Projected withholding: ${fmt$(sh.projectedWithholding)}.`)
-          + '</div>'
-          + `<div class="mini muted" style="margin-top:4px">The 90%-of-current-year bar ≈ ${fmt$(sh.ninetyPctCurrent)} (based only on income modeled here — verify).</div>`;
-      } else { shEl.style.display = 'none'; }
-    } else { fc.style.display = 'none'; }
+    fc.style.display = (hasLoss || invTax > 0 || uw > 0 || over415 > 0 || (sh.priorYearFedTax || 0) > 0) ? '' : 'none';
+    const back = totalRounded < 0;
+    $('f_head').textContent = back ? 'Back at filing ' : 'Owed at filing ';
+    $('f_head_sub').textContent = back ? '(not in your take-home)' : '(not withheld from your paycheck)';
+
+    $('f_invtax_tile').className = invRounded < 0 ? 'tile good' : (hasLoss && invRounded === 0 ? 'tile' : 'tile bad');
+    $('f_invtax').textContent = money(invTax);
+    const breakdown = `LTCG ${fmt$(inv.ltcgTax)} · NIIT ${fmt$(inv.niit)} · ord ${money(inv.ordinaryPortionTax)}` + (inv.waCapGainsTax > 0 ? ` · WA excise ${fmt$(inv.waCapGainsTax)}` : '');
+    let invSub = '—';
+    if (waRounded > 0) invSub = breakdown;
+    else if (invRounded < 0) invSub = 'lower tax, because of your loss';
+    else if (hasLoss && invRounded === 0) invSub = 'none this year';
+    else if (invTax > 0) invSub = breakdown;
+    $('f_invtax_sub').textContent = invSub;
+    $('f_uw').textContent = fmt$(uw);
+
+    $('f_total_tile').className = back ? 'tile good' : (hasLoss && totalRounded === 0 ? 'tile' : 'tile warn');
+    $('f_total_k').textContent = back ? 'Total back at filing' : 'Total owed at filing';
+    $('f_total').textContent = money(back ? -total : total);
+    let totalSub = 'pay via estimates';
+    if (waStillOwed) totalSub = `${fmt$(federalSaving)} off your federal tax, ${fmt$(waRounded)} still owed to Washington`;
+    else if (back) totalSub = 'as a refund, or less to pay';
+    else if (hasLoss && totalRounded === 0) totalSub = 'nothing to pay';
+    $('f_total_sub').textContent = totalSub;
+
+    const esppOrd = (disp.addedOrdinaryIncome || 0);
+    const invIncome = (inv.ordinaryAdditions || 0) + (inv.preferentialIncome || 0);
+    const paidNote = 'Paid via quarterly estimates or at filing — not withheld.';
+    let detail = '';
+    if (invTax > 0 && ded < 0.5) {
+      detail = `On ${fmt$(invIncome)} of investment income (NIIT MAGI ${fmt$(inv.magiNiit)})` + (esppOrd > 0 ? `, incl. ${fmt$(esppOrd)} ESPP ordinary income from share sales` : '') + `. ${paidNote}`;
+    } else if (invTax > 0 && Math.round(invIncome) > 0) {
+      detail = `On ${fmt$(invIncome)} of investment income, after ${fmt$(ded)} of your loss is taken off (NIIT MAGI ${fmt$(inv.magiNiit)}). `
+        + (Math.round(eO) > 0 && !esppFell ? `Before the loss, that includes ${fmt$(eO)} ESPP ordinary income from share sales. ` : '')
+        + paidNote;
+    } else if (invTax > 0) {
+      detail = paidNote;
+    }
+    $('f_invdetail').textContent = detail;
+
+    const sentences = [];
+    if (inv.capitalLoss && (eC <= -0.5 || rC <= -0.5)) {
+      if (esppFell) sentences.push(`Your ESPP discount counts as ${fmt$(eO)} of ordinary income, even though the price fell after you bought. That fall counts as a loss.`);
+      if (inv.longTermGains > 0 || inv.shortTermGains > 0 || eC >= 0.5 || rC >= 0.5) sentences.push('Your loss is first taken off your gains.');
+      const netLoss = -((cl.netShortTerm || 0) + (cl.netLongTerm || 0));
+      const carried = `<b>${fmt$(carry)} carries forward</b> to next year.`;
+      if (!hasLoss) sentences.push('Nothing is left to carry forward.');
+      else if (ded + carry > netLoss + 0.5) sentences.push(`Your taxable income is too low to use the full yearly amount of the loss, so ${carried}`);
+      else if (Math.round(carry) > 0) sentences.push(`${fmt$(ded)} of your loss lowers this year’s income. ${carried}`);
+      else sentences.push(`${fmt$(ded)} of your loss lowers this year’s income. Nothing carries forward to next year.`);
+      if (Math.round(carry) > 0) sentences.push('This app does not use it in next year’s figures.');
+    }
+    const note = $('f_lossnote');
+    note.hidden = !sentences.length;
+    note.innerHTML = sentences.join(' ');
+    announceFilingLoss(hasLoss && sentences.length
+      ? `${$('f_total_k').textContent}: ${$('f_total').textContent}${waStillOwed ? `, ${totalSub}` : ''}. ${note.textContent}` : '');
+
+    const w415 = $('f_415c');
+    if (over415 > 0) {
+      w415.style.display = '';
+      w415.innerHTML = `⚠ <b>§415(c) over by ${fmt$(over415)}</b> — total 401(k) additions ${fmt$(L.sec415cAdditions)} exceed the ${fmt$(L.sec415cLimit)} annual limit. Reduce after-tax (mega-backdoor) contributions.`;
+    } else { w415.style.display = 'none'; }
+    // Safe-harbor / estimated-tax (110%-of-prior-year)
+    const shEl = $('f_safeharbor');
+    if ((sh.priorYearFedTax || 0) > 0) {
+      shEl.style.display = '';
+      const covered = (sh.shortfall || 0) <= 0;
+      shEl.innerHTML = '<div class="subhead">Estimated-tax safe harbor</div>'
+        + '<div class="' + (covered ? 'note-box' : 'warn-box') + '">'
+        + (covered
+          ? `Projected withholding ${fmt$(sh.projectedWithholding)} already clears the ${fmt$(sh.target)} (110%-of-prior-year) target — you appear safe-harbored.`
+          : `⚠ To clear the ${fmt$(sh.target)} safe-harbor target, pay <b>${fmt$(sh.shortfall)}</b> in estimates (≈ ${fmt$(sh.quarterly)}/quarter). Projected withholding: ${fmt$(sh.projectedWithholding)}.`)
+        + '</div>'
+        + `<div class="mini muted" style="margin-top:4px">The 90%-of-current-year bar ≈ ${fmt$(sh.ninetyPctCurrent)} (based only on income modeled here — verify).</div>`;
+    } else { shEl.style.display = 'none'; }
   }
 
   // Wage base table
@@ -9991,6 +10065,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   lastPayFreq = payFreq();
 
   // Events — debounced recompute on any input/change anywhere
+  const markFilingEdited = () => { filingUserHasEdited = true; };
+  document.addEventListener('input', markFilingEdited, true);
+  document.addEventListener('change', markFilingEdited, true);
+  document.querySelectorAll('#stateChips .chip, #filingChips .chip, #hsaCoverageChips .chip')
+    .forEach(c => c.addEventListener('click', markFilingEdited));
   document.addEventListener('input', recompute);
   // BUG-0022: repaint the tax-tables lid whenever one of its own fields changes, so the state on
   // the lid is true the moment it changes rather than at the next reload. Scoped to that section

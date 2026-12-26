@@ -2824,9 +2824,10 @@ def _require_other_legs_take_amount(conn, user_id, transfer_group, txn_id, amoun
 
 def _set_group_amount(conn, user_id, transfer_group, txn_id, amount_cents) -> None:
     """Write `amount_cents` to every leg of `transfer_group` (so both sides of a transfer keep
-    agreeing), or to `txn_id` alone when it has no group. Scoped to the caller's own rows. Does NOT
-    commit: the caller owns the transaction, so a row edit and its pair's amount land together."""
-    if transfer_group is not None:
+    agreeing), or to `txn_id` alone when the group is NULL or empty. Scoped to the caller's own rows.
+    Does NOT commit: the caller owns the transaction, so a row edit and its pair's amount land
+    together."""
+    if transfer_group:
         conn.execute(
             "UPDATE txn SET amount_cents = ? WHERE transfer_group = ? AND user_id = ?",
             (amount_cents, transfer_group, user_id))
@@ -2979,7 +2980,8 @@ def update_txn(conn, user_id, txn_id, **fields) -> dict | None:
 def delete_txn(conn, user_id, txn_id) -> list[int]:
     """Delete a transaction and — when it belongs to a transfer_group — every leg in that
     group, scoped to the caller's own rows (`AND user_id = ?` on both SELECTs and the
-    DELETE) so a foreign id is a no-op, not a leak.
+    DELETE) so a foreign id is a no-op, not a leak. A NULL or empty transfer_group is not a
+    group: only the row itself is deleted.
 
     This fixes the orphan-leg bug: deleting one side of a paired card payment now atomically
     removes both legs in a single DELETE statement and a single commit.
@@ -3002,7 +3004,7 @@ def delete_txn(conn, user_id, txn_id) -> list[int]:
     if row is None:
         return []
     tg = row["transfer_group"]
-    if tg is None:
+    if not tg:
         conn.execute("DELETE FROM txn WHERE id = ? AND user_id = ?", (txn_id, user_id))
         conn.commit()
         return [txn_id]
@@ -3021,7 +3023,8 @@ def update_card_payment(conn, user_id, in_leg_id, *, amount_cents, bucket) -> di
     This is a FULL-REPLACE contract:
     * ``bucket=None`` clears an existing earmark (means "whole card").
     * ``bucket`` is written only on the IN-leg; the OUT-leg's bucket is never touched.
-    * ``amount_cents`` is applied to the whole transfer_group so both legs stay balanced.
+    * ``amount_cents`` is applied to the whole transfer_group so both legs stay balanced;
+      a row whose group is NULL or empty is written alone.
 
     Parameters
     ----------
