@@ -23,7 +23,7 @@ from datetime import date as _date, datetime as _datetime, timedelta as _timedel
 from pathlib import Path
 from typing import Literal
 
-from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from pydantic import BaseModel, Field
 
@@ -3434,15 +3434,28 @@ def _validate_profile_blob(blob) -> None:
             status_code=422, detail=f"blob.keys contains disallowed key(s): {unknown}")
 
 
-@app.get("/api/tracking/profile")
+def _never_cached(response: Response) -> None:
+    """For an answer that names who is signed in: no browser may keep it and hand it to the next
+    person, as a page reached with Back would (ME-75)."""
+    response.headers["Cache-Control"] = "no-store"
+
+
+@app.get("/api/tracking/profile", dependencies=[Depends(_never_cached)])
 def get_profile_endpoint(request: Request = None) -> dict:
     """§3.1: always 200. `{hasState:false, stateVersion:0, blob:null, updatedAt:null}`
     when this scope has no row yet — identical code path for owner and member; only the
     scopeId (the table's PK) differs. No existence-leak: a never-seen scope gets this
-    exact same shape, never a distinguishable 403/404."""
-    scope = resolve_user(request)["scopeId"]
+    exact same shape, never a distinguishable 403/404. Every answer also names, as
+    `scopeId`, the caller whose plan it is, so that the page loads it only into that
+    person's screen, and as `accountId` the caller's own account, so that the page knows
+    who that is when its sign-in check failed (ME-75). `promotedFrom` is narrowed to the
+    caller's own account id: told to a later owner, an earlier one's id would let that
+    owner's page take over the plan the earlier one left on a shared browser (ME-75)."""
+    user = resolve_user(request)
     with closing(tracking_store.connect()) as c:
-        return tracking_store.get_profile(c, scope)
+        state = tracking_store.get_profile(c, user["scopeId"])
+    own = [account for account in state["promotedFrom"] or [] if account == user["id"]]
+    return {**state, "promotedFrom": own or None, "scopeId": user["scopeId"], "accountId": user["id"]}
 
 
 @app.put("/api/tracking/profile")
@@ -3599,12 +3612,15 @@ def edit_card_payment_endpoint(in_leg_id: int, m: CardPaymentEditModel, request:
     """Edit the amount and/or earmark bucket on a card-payment transfer-IN leg.
 
     Full-replace contract: ``applyToCategory`` absent or null clears any existing earmark
-    (means "whole card").  Amount is written to both legs of the transfer so the pair
-    stays balanced.  The funding account is not changed.
+    (means "whole card").  A changed amount is written to both legs of the transfer so the
+    pair stays balanced; the stored amount re-sent changes no amount.  The funding account
+    is not changed.
 
     Returns the updated IN-leg txn dict.
     404 when the id does not exist (or belongs to another user); 422 when the id is not
-    a card-payment IN-leg or validation fails (non-positive amount, empty bucket string).
+    a card-payment IN-leg, or validation fails (non-positive amount, empty bucket string,
+    or a new amount the other leg cannot hold: it is split, or carries a partner's share
+    above it).  A refused request writes nothing.
     """
     scope = resolve_user(request)["scopeId"]
     with closing(tracking_store.connect()) as c:
@@ -3822,7 +3838,7 @@ def export_txns_csv_endpoint(request: Request,
 
 # ----- identity self-check (multi-user S0.1, DEC-026/031) -----
 
-@app.get("/api/whoami")
+@app.get("/api/whoami", dependencies=[Depends(_never_cached)])
 def whoami_endpoint(request: Request) -> dict:
     """On-device identity verification (docs/multiuser-household-plan.md S0.1 exit
     criteria). Always resolves via resolve_user() — never reads the ingress header

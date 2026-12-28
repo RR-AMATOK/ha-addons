@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.10.15
+
+**Fix: household plans on a shared browser, three tax figures, the total at filing, and edits to transactions**
+
+- After updating, reload every open Finance page once.
+- On a browser your household shares, one person's figures could be shown or saved as another's. The page now waits until Home Assistant says who is signed in before it shows a plan, accepts typing or saves anything. Before, when that check failed, it assumed you were the owner.
+- When someone else signs in on the same browser, the page switches to their plan and reloads. If the previous person's last change may not have been saved, the page says so and tries to keep a copy in the device's downloads (a file whose name starts with "fps").
+- A What-If is offered only to the person who made it. Closing the app right after activating one no longer loses the figures.
+- From 1 January the app moves to the 2027 tax tables by itself. Before, just opening Budget after that could save your plan again, as if you had changed it. That update no longer counts as a change of yours.
+- "Marginal — next $": when none of your income is taxable, the federal part is now 0%, not 10%. Example, single, 2026, Texas, wages $10,000: 17.65% before, 7.65% now. The Traditional vs Roth advice uses the same rate, so at gross income up to $16,100 it can now say Roth.
+- An HSA amount larger than your pay can hold is no longer lost: it now lowers your income tax, up to the yearly limit. Example, single, 2026, no wages, HSA $4,400, long-term gain $80,000: tax on the gain $2,167.50 before, $1,507.50 now.
+- That part lowers no Social Security or Medicare tax, so payroll tax can now show higher. Example: wages $24,000, 401(k) $22,000, HSA $4,400: $1,499.40 before, $1,683 now.
+- Long-term gains and qualified dividends are never taxed above your ordinary rates. Example, single, 2026, wages $65,550 and a $950 gain: $142.50 before, $114 now. This fixes the known limit listed under 0.10.14.
+- "Owed at filing": if the 22% taken from your bonus is more than the tax due on it, the extra now counts. Example, single, 2026, no wages, a $20,000 bonus and a $60,000 long-term gain: $2,168 owed before, $1,842 back now. This counts only your bonus and investments, not your whole tax return.
+- The total there is now the two amounts shown, added, so it can differ by $1 from before ($150 and $200 make $350, not $351). When nothing is due at filing but estimated payments are still asked for, the total says "see estimates below".
+- Editing a transaction now follows the same rules as adding one: an edit can no longer turn a split into money in or into a transfer, or leave your partner's share on money in. The app's own screens did not offer these edits. This matters if you use the API, which also refuses new money in with a partner's share.
+- Card payments: an amount below your partner's share on the paying side is now refused ("Could not update payment"), for example lowering $100 to $50 with a $60 share. Saving without changing the amount no longer rewrites the paying side.
+- After leaving a What-If, the Investment income and Catch-up headings now match their fields, instead of still showing the What-If's amounts.
+- On phones, the Monthly and Per paycheck salary boxes now show the whole amount.
+- Known limit: on a shared browser, a tab opened just after a different person signs in can still show, and save, the other person's figures. Check whose plan is open before you type, and reload the page if it is not yours.
+- Known limit: on a device you have not used for a while, wait a few seconds after opening the app before you type. What you type before the newest plan arrives can replace it.
+- Known limit: a budget amount typed while the page is still starting may not reach your other devices until your next edit.
+
 ## 0.10.14
 
 **Fix: tax on shares sold at a loss, and deletes that could take unrelated transactions with them**

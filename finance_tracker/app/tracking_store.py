@@ -2610,13 +2610,68 @@ def list_tags(conn, user_id) -> list[dict]:
         "GROUP BY t.id ORDER BY n DESC, t.name", (user_id,)).fetchall()]
 
 
-def _validate_splits(direction, is_transfer, amount_cents, splits) -> list:
-    """Splits are only valid on non-transfer 'out' rows and must sum to the parent total.
+def _require_valid_txn(changes: dict, row: dict | None, *, n_splits: int = 0, saved: bool = False) -> None:
+    """The rules a transaction keeps, asked by a new entry (create_txn) and by an edit (update_txn).
+
+    `changes` holds the values this request sets: all of them for a new entry, and for an edit the
+    ones it sends, less an amount equal to the stored one. `row` is the transaction as it will be
+    once written, or None when the id matches no row of the caller's, so only the values themselves
+    can be judged. A rule that ties values together is judged only when the request sets one of
+    them, so a saved row that already breaks it stays editable in every other way. `n_splits` counts
+    the split legs the row has or asks for. `saved` marks an edit, which cannot rewrite those legs.
+    Each refusal is a ValueError written for the person entering the transaction."""
+    if "direction" in changes and changes["direction"] not in ("in", "out"):
+        raise ValueError(f"direction must be 'in' or 'out', got {changes['direction']!r}")
+    if changes.get("amount_cents") is not None and changes["amount_cents"] < 0:
+        raise ValueError("The amount can't be negative. Enter it without the minus sign.")
+    if changes.get("partner_owed_cents") is not None and changes["partner_owed_cents"] < 0:
+        raise ValueError(
+            "Your partner's share can't be negative. "
+            "Enter it without the minus sign, or enter 0 if your partner owes nothing.")
+    if changes.get("bucket") is not None and not str(changes["bucket"]).strip():
+        raise ValueError("bucket must not be empty")
+    if "status" in changes and changes["status"] not in ("settled", "pending"):
+        raise ValueError(f"status must be 'settled' or 'pending', got {changes['status']!r}")
+    if "kind" in changes and changes["kind"] not in ("charge", "refund"):
+        raise ValueError(f"kind must be 'charge' or 'refund', got {changes['kind']!r}")
+    if row is None:
+        return
+    if n_splits:
+        if changes.get("kind") == "refund":
+            raise ValueError("refunds cannot be split")
+        if changes.get("direction") == "in":
+            raise ValueError(
+                f"This transaction is split into {_parts(n_splits)}, so it has to stay money out. "
+                "To record it as money in, delete it and enter it again without a split."
+                if saved else "Only money out can be split. Choose money out, or remove the split.")
+        if changes.get("is_transfer"):
+            raise ValueError(
+                f"This transaction is split into {_parts(n_splits)}, so it can't be changed to a transfer. "
+                "If it is a card payment or transfer, delete it and record it as one."
+                if saved else
+                "A card payment or transfer can't be split. Remove the split, or don't mark it as a transfer.")
+        if saved and "amount_cents" in changes:
+            raise ValueError(
+                f"This transaction is split into {_parts(n_splits)}, so its amount can't be changed. "
+                "Delete it and enter it again with new splits that add up to the new amount.")
+    share, amount = row["partner_owed_cents"] or 0, row["amount_cents"]
+    if share > 0 and row["direction"] == "in" and changes.keys() & {"direction", "partner_owed_cents"}:
+        raise ValueError(
+            "Only money out can carry your partner's share. "
+            "Set the share to 0, or record this as money out.")
+    if share > amount and changes.keys() & {"amount_cents", "partner_owed_cents"}:
+        if saved and "amount_cents" in changes:
+            raise ValueError(
+                f"The new amount (${amount / 100:,.2f}) is less than your partner's share "
+                f"(${share / 100:,.2f}). Lower the partner's share too, or enter a larger amount.")
+        raise ValueError(
+            f"Your partner's share (${share / 100:,.2f}) can't be more than the amount "
+            f"(${amount / 100:,.2f}). Lower the partner's share, or enter a larger amount.")
+
+
+def _validate_splits(amount_cents, splits) -> list:
+    """Each leg of a split must be sound and the legs must add up to the parent total.
     Returns the normalized leg tuples (bucket, category, amount_cents)."""
-    if direction != "out":
-        raise ValueError("only 'out' transactions can be split")
-    if is_transfer:
-        raise ValueError("transfers cannot be split")
     legs = []
     for sp in splits:
         b = sp.get("bucket")
@@ -2642,21 +2697,11 @@ def create_txn(conn, user_id, account_id, posted_on, direction, amount_cents, *,
                category=None, description=None, is_transfer=False, transfer_group=None,
                source="manual", external_id=None, tags=None, splits=None,
                partner_owed_cents=0, status='settled', kind='charge') -> dict:
-    if direction not in ("in", "out"):
-        raise ValueError(f"direction must be 'in' or 'out', got {direction!r}")
-    if amount_cents < 0:
-        raise ValueError("amount_cents must be >= 0 (direction carries the sign)")
-    if not (0 <= int(partner_owed_cents or 0) <= int(amount_cents)):
-        raise ValueError("partner_owed_cents must be between 0 and the amount")
-    if bucket is not None and not str(bucket).strip():
-        raise ValueError(f"bucket must not be empty")
-    if status not in ("settled", "pending"):
-        raise ValueError(f"status must be 'settled' or 'pending', got {status!r}")
-    if kind not in ("charge", "refund"):
-        raise ValueError(f"kind must be 'charge' or 'refund', got {kind!r}")
-    if splits and kind == "refund":
-        raise ValueError("refunds cannot be split")
-    legs = _validate_splits(direction, is_transfer, amount_cents, splits) if splits else []
+    new = {"direction": direction, "amount_cents": amount_cents,
+           "partner_owed_cents": int(partner_owed_cents or 0), "bucket": bucket,
+           "is_transfer": is_transfer, "status": status, "kind": kind}
+    _require_valid_txn(new, new, n_splits=len(splits or []))
+    legs = _validate_splits(amount_cents, splits) if splits else []
     cur = conn.execute(
         """INSERT INTO txn (user_id, account_id, posted_on, direction, amount_cents, bucket, category,
                description, is_transfer, transfer_group, source, external_id, partner_owed_cents,
@@ -2839,97 +2884,40 @@ def _set_group_amount(conn, user_id, transfer_group, txn_id, amount_cents) -> No
 
 def update_txn(conn, user_id, txn_id, **fields) -> dict | None:
     """Patch a transaction in place (edit a mistyped amount, re-bucket, fix a category).
-    Only known columns are updated; bucket/direction are validated. Scoped to the
-    caller's own row: the UPDATE/SELECT both filter `AND user_id = ?`, so an id
-    belonging to another user is indistinguishable from a nonexistent one (returns
-    None -> the endpoint layer maps this to 404, never leaking existence).
+    Only known columns are updated. Scoped to the caller's own row: the UPDATE/SELECT both filter
+    `AND user_id = ?`, so an id belonging to another user is indistinguishable from a nonexistent
+    one (returns None -> the endpoint layer maps this to 404, never leaking existence).
 
-    An amount that really CHANGES keeps the invariants create_txn enforces on a new row: a split
-    row is refused (its legs would still sum to the old total, and month actuals read the legs),
-    the partner's share may not exceed the new amount, and the other leg(s) of a paired transfer
-    follow it exactly as update_card_payment does, in the same commit. A pair may not be set to
-    $0, which is also update_card_payment's rule. Because the pair follows, every OTHER leg of it
-    has to survive the new amount as well: one that is split, or carries a partner's share above
-    it, refuses the edit before anything is written. A partner's share that is SENT is held to the
-    same bound whether or not the amount changes: raising it above the amount the row keeps is
-    refused too. Each refusal raises a ValueError whose message is written for the person at the
-    ledger editor."""
+    The row as it will be after the edit is held to `_require_valid_txn`, the function create_txn
+    asks about a new one. An amount counts as edited only when it really changes, because the
+    ledger editor re-sends the stored figure on every save. A partner's share or a direction that
+    is SENT is judged even when it equals the stored one.
+
+    An amount edit on one leg of a paired transfer carries the other leg(s) with it, as
+    update_card_payment does, in the same commit. A pair may not be set to $0, and every other leg
+    has to be able to hold the new amount: one that is split, or carries a partner's share above
+    it, refuses the edit before anything is written. Each refusal raises a ValueError whose message
+    is written for the person at the ledger editor."""
     tags = fields.pop("tags", None)                          # tags aren't a txn column — set separately
     allowed = {"posted_on", "direction", "amount_cents", "bucket", "category",
                "description", "is_transfer", "transfer_group", "partner_owed_cents",
                "status", "kind", "account_id"}
-    if "direction" in fields and fields["direction"] not in ("in", "out"):
-        raise ValueError(f"direction must be 'in' or 'out', got {fields['direction']!r}")
     if "account_id" in fields:                               # validate here for a clean 422 (FK would 500)
         _require_own_account(conn, user_id, fields["account_id"])
-    if fields.get("bucket") is not None and not str(fields["bucket"]).strip():
-        raise ValueError(f"bucket must not be empty")
-    if "amount_cents" in fields and fields["amount_cents"] is not None and fields["amount_cents"] < 0:
-        raise ValueError("amount_cents must be >= 0")
-    if fields.get("partner_owed_cents") is not None and fields["partner_owed_cents"] < 0:
-        raise ValueError("partner_owed_cents must be >= 0")
-    if "status" in fields and fields["status"] not in ("settled", "pending"):
-        raise ValueError(f"status must be 'settled' or 'pending', got {fields['status']!r}")
-    if "kind" in fields and fields["kind"] not in ("charge", "refund"):
-        raise ValueError(f"kind must be 'charge' or 'refund', got {fields['kind']!r}")
-    # create_txn's "refunds cannot be split" guard (line ~1787) only fires at INSERT time --
-    # re-review of the BUG-0005 fix round found this reachable via update: create a split-as-
-    # charge txn, then PATCH kind='refund' onto it, and this function accepted it (no splits
-    # column is writable here, so the only way to reach the invalid state is flipping kind on a
-    # row that ALREADY has splits). Numerically harmless either way -- the month_actuals flatten
-    # query and the client's acSignedLegAmount both still sign a split leg correctly regardless of
-    # the parent's kind -- but the client's own acSignedLegAmount warns "server rejects this"
-    # about a state a user could actually reach, which would send a future debugger hunting for
-    # DB corruption that isn't there. Scoped to this user's own row (joins txn.user_id) so the
-    # existence check can't leak whether a foreign txn_id has splits.
-    if fields.get("kind") == "refund":
-        has_splits = conn.execute(
-            "SELECT 1 FROM txn_split s JOIN txn t ON t.id = s.txn_id "
-            "WHERE s.txn_id = ? AND t.user_id = ? LIMIT 1",
-            (txn_id, user_id),
-        ).fetchone()
-        if has_splits:
-            raise ValueError("refunds cannot be split")
-    # An amount EDIT has to keep what create_txn keeps true of a new row. This path used to rewrite
-    # amount_cents and nothing else: a split row kept legs summing to the OLD total (month actuals
-    # read the legs, so they kept counting it), a partner share could outgrow the charge, and one
-    # side of a paired transfer drifted from the other. It only counts as an edit when the figure
-    # really changes: the ledger editor re-sends the stored amount on every save, and a save that
-    # touches only the description must not be refused because the row happens to be split. The row
-    # is read scoped to the caller, so a foreign id skips all of this and falls through to the usual
-    # None (404) without hinting at what it holds.
-    # The partner's share is judged on a different trigger: whenever one is SENT it is held to the
-    # amount (the one sent beside it, else the stored one), moved or not, because the bound is about
-    # the two figures together. A pair that already fits passes untouched, which is what the editor's
-    # re-send of both on every save of an out row needs. A row the old edit path left with a share above
-    # its amount stays editable by a request that never mentions the share, and is refused by one that
-    # carries it, with the way out in the message.
-    new_amount = fields.get("amount_cents")
-    new_partner = fields.get("partner_owed_cents")
-    stored = None
-    before = None
+    stored = conn.execute("SELECT * FROM txn WHERE id = ? AND user_id = ?", (txn_id, user_id)).fetchone()
+    changes = dict(fields)
+    after, n_splits = None, 0
+    if stored is not None:
+        if changes.get("amount_cents") == stored["amount_cents"]:
+            del changes["amount_cents"]
+        after = {**dict(stored), **{k: v for k, v in fields.items() if v is not None}}
+        n_splits = conn.execute("SELECT COUNT(*) FROM txn_split WHERE txn_id = ?", (txn_id,)).fetchone()[0]
+    _require_valid_txn(changes, after, n_splits=n_splits, saved=True)
+    new_amount = changes.get("amount_cents")
     group = None                            # the transfer pair an amount edit has to carry along
-    if new_amount is not None or new_partner is not None:
-        stored = conn.execute(
-            "SELECT * FROM txn WHERE id = ? AND user_id = ?", (txn_id, user_id)).fetchone()
-        if stored is not None and new_amount is not None and stored["amount_cents"] != new_amount:
-            before = stored
-    if before is not None:
+    if stored is not None and new_amount is not None:
         # The pair an amount follows is the one the row belongs to AFTER this edit.
-        group = fields["transfer_group"] if "transfer_group" in fields else before["transfer_group"]
-        n_splits = conn.execute(
-            "SELECT COUNT(*) FROM txn_split WHERE txn_id = ?", (txn_id,)).fetchone()[0]
-        if n_splits:
-            # No splits column is writable here, so a request cannot bring new legs that add up.
-            raise ValueError(
-                f"This transaction is split into {_parts(n_splits)}, so its amount can't be changed. "
-                "Delete it and enter it again with new splits that add up to the new amount.")
-        # The share that arrives with the request wins over the stored one: the editor re-sends it.
-        partner = new_partner if new_partner is not None else (before["partner_owed_cents"] or 0)
-        if partner > new_amount:
-            raise ValueError(
-                f"The new amount (${new_amount / 100:,.2f}) is less than your partner's share "
-                f"(${partner / 100:,.2f}). Lower the partner's share too, or enter a larger amount.")
+        group = fields["transfer_group"] if "transfer_group" in fields else stored["transfer_group"]
         if group and new_amount <= 0:
             # update_card_payment's rule (amount > 0), now on this path too. An unpaired row may still be $0.
             raise ValueError(
@@ -2939,21 +2927,13 @@ def update_txn(conn, user_id, txn_id, **fields) -> dict | None:
             # The checks above judged the row being edited; the fan-out below writes this amount
             # onto every leg of the pair, so each of the others has to be able to hold it too.
             _require_other_legs_take_amount(conn, user_id, group, txn_id, new_amount)
-    elif stored is not None and new_partner is not None and new_partner > stored["amount_cents"]:
-        # The amount is not moving (one that moves is judged above), so the share is what would
-        # break the row: it may not outgrow the charge it belongs to. Equal is fine, as in create_txn.
-        raise ValueError(
-            f"Your partner's share (${new_partner / 100:,.2f}) can't be more than the amount "
-            f"(${stored['amount_cents'] / 100:,.2f}). Lower the partner's share, or enter a larger amount.")
     sets, vals = [], []
     # A pending row that is CONFIRMED counts from the moment it is confirmed, not from when it was first
     # typed: account_balances compares a same-day flow's created_at with the balance snapshot's, so
     # re-stamping on pending -> settled is what makes a confirmed payment move the balance right then.
-    if fields.get("status") == "settled":
-        was = conn.execute("SELECT status FROM txn WHERE id = ? AND user_id = ?", (txn_id, user_id)).fetchone()
-        if was is not None and was["status"] == "pending":
-            fields["created_at"] = _now()
-            allowed = allowed | {"created_at"}
+    if fields.get("status") == "settled" and stored is not None and stored["status"] == "pending":
+        fields["created_at"] = _now()
+        allowed = allowed | {"created_at"}
     for k, v in fields.items():
         if k not in allowed:
             continue
@@ -3023,8 +3003,11 @@ def update_card_payment(conn, user_id, in_leg_id, *, amount_cents, bucket) -> di
     This is a FULL-REPLACE contract:
     * ``bucket=None`` clears an existing earmark (means "whole card").
     * ``bucket`` is written only on the IN-leg; the OUT-leg's bucket is never touched.
-    * ``amount_cents`` is applied to the whole transfer_group so both legs stay balanced;
-      a row whose group is NULL or empty is written alone.
+    * An ``amount_cents`` that differs from the IN-leg's stored amount is applied to the whole
+      transfer_group so both legs stay balanced; a row whose group is NULL or empty is written
+      alone. Every other leg has to be able to hold it first: one that is split, or carries a
+      partner's share above it, refuses the whole edit before anything is written.
+    * The stored amount re-sent writes no amount on any leg, as in update_txn.
 
     Parameters
     ----------
@@ -3048,6 +3031,8 @@ def update_card_payment(conn, user_id, in_leg_id, *, amount_cents, bucket) -> di
         * Row is not a transfer-IN (guard — caller passed the wrong leg).
         * ``amount_cents`` is not a positive ``int``.
         * ``bucket`` is a non-None empty/whitespace string.
+        * The amount changes and another leg of the pair cannot hold it (worded for the person
+          editing, the same message update_txn raises).
     """
     row = conn.execute(
         "SELECT * FROM txn WHERE id = ? AND user_id = ?", (in_leg_id, user_id)).fetchone()
@@ -3059,10 +3044,14 @@ def update_card_payment(conn, user_id, in_leg_id, *, amount_cents, bucket) -> di
         raise ValueError(f"amount_cents must be a positive int, got {amount_cents!r}")
     if bucket is not None and not str(bucket).strip():
         raise ValueError("bucket must not be empty or whitespace")
+    group, amount_changes = row["transfer_group"], amount_cents != row["amount_cents"]
+    if amount_changes and group:
+        _require_other_legs_take_amount(conn, user_id, group, in_leg_id, amount_cents)
     # Earmark on IN-leg only
     conn.execute("UPDATE txn SET bucket = ? WHERE id = ? AND user_id = ?", (bucket, in_leg_id, user_id))
     # Amount on both legs (via transfer_group when present; otherwise just this row)
-    _set_group_amount(conn, user_id, row["transfer_group"], in_leg_id, amount_cents)
+    if amount_changes:
+        _set_group_amount(conn, user_id, group, in_leg_id, amount_cents)
     conn.commit()
     updated = conn.execute(
         "SELECT * FROM txn WHERE id = ? AND user_id = ?", (in_leg_id, user_id)).fetchone()

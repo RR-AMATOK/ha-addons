@@ -1379,6 +1379,13 @@
   .profile-displacement-banner { background: var(--warn-surface); border-bottom-color: var(--warn-border); color: var(--warn-text); }
   .profile-displacement-banner .wi-banner-icon { color: var(--warn-text-strong); }
   .profile-displacement-banner .wi-banner-label { color: var(--warn-text); }
+  body.person-held > :not(header):not(#profile_person_held_banner):not(#disclaimer):not(footer):not(script),
+  body.person-held header > :not(.brand) { display:none !important; }
+  .profile-person-banner .wi-banner-label { flex:1 1 0; min-width:0; max-width:780px; overflow-wrap:anywhere; }
+  .profile-person-banner:not(.profile-displacement-banner) { border-bottom-color: var(--line); }
+  .profile-person-banner:not(.profile-displacement-banner) :is(.wi-banner-icon, .wi-banner-actions) { display:none; }
+  .profile-person-banner .wi-banner-label:focus { outline:none; }
+  @media (max-width:480px) { .profile-person-banner button { min-height:44px; } }
   body.whatif-active header { border-bottom-color: var(--wi-accent, #7c5cff); }
   /* Wide content scrolls inside its OWN container so the page body never scrolls sideways.
      Two things were wrong here and both were measured, not guessed:
@@ -2730,6 +2737,8 @@
     .input-pair { width: 100%; min-width: 0; }
     .input-pair input { width: 100%; min-width: 0; }
     .input-cluster { width: 100%; align-items: stretch; }
+    .salary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #salaryField_yr { grid-column: 1 / -1; }
     #gl_target, #gl_manual { width: 100% !important; }
     #tab-invest .row select, #tab-invest .row input[type=text],
     #gl_card .row select, #gl_card .row input[type=text],
@@ -2896,13 +2905,13 @@
      had to tab through all of it to reach the content, on every tab switch, forever.
      It targets the ACTIVE panel rather than a fixed id, because which <main> is live changes with
      the tab -- a static href would send you to a hidden panel six times out of eight. -->
-<a href="#" class="skip-link" id="skipToContent">Skip to content</a>
+<a href="#" class="skip-link" id="skipToContent" inert>Skip to content</a>
 
 <header>
   <div class="brand">
     <h1>Finance</h1>
   </div>
-  <nav class="tabbar" id="tabbar">
+  <nav class="tabbar" id="tabbar" inert>
     <button class="tab-btn active" data-tab="overview">Overview</button>
     <button class="tab-btn" data-tab="fire">FIRE</button>
     <button class="tab-btn" data-tab="tax">Tax</button>
@@ -2913,7 +2922,7 @@
     <span class="tabbar-sep" aria-hidden="true"></span>
     <button class="tab-btn tab-btn-quiet" data-tab="setup">Setup</button>
   </nav>
-  <div class="actions no-print">
+  <div class="actions no-print" inert>
     <span class="backup-split">
       <button id="btnExport">Back up</button>
       <button id="btnBackupMenu" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="backup_popup" title="More backup &amp; export options">&#9662;</button>
@@ -3007,12 +3016,26 @@
     <input type="file" id="fileImport" accept="application/json" style="display:none" />
   </div>
 </header>
+<div id="profile_person_held_banner" class="wi-banner profile-displacement-banner profile-person-banner" hidden role="status" aria-live="polite">
+  <span class="wi-banner-icon" aria-hidden="true">&#9888;</span>
+  <span class="wi-banner-label" tabindex="-1"></span>
+  <span class="wi-banner-actions">
+    <button type="button" id="profile_person_retry_btn">Try again</button>
+  </span>
+</div>
+<div id="profile_person_unsent_banner" class="wi-banner profile-displacement-banner profile-person-banner" hidden role="status" aria-live="polite" inert>
+  <span class="wi-banner-icon" aria-hidden="true">&#9888;</span>
+  <span class="wi-banner-label"></span>
+  <span class="wi-banner-actions">
+    <button type="button" id="profile_person_unsent_dismiss_btn">Dismiss</button>
+  </span>
+</div>
   <!-- Direction A, "The Index": a one-line contents list for the CURRENT tab, each entry carrying
        the same live number its section shows. A tab says what it holds and what it is worth
        before you scroll. In flow rather than sticky (that is a separate call), and .no-print. -->
-  <nav class="tab-index no-print" id="tabIndex" aria-label="Sections on this tab" hidden></nav>
+  <nav class="tab-index no-print" id="tabIndex" aria-label="Sections on this tab" hidden inert></nav>
 
-<div id="wi_resume_banner" class="wi-banner" hidden>
+<div id="wi_resume_banner" class="wi-banner" hidden inert>
   <span class="wi-banner-icon" aria-hidden="true">&#9670;</span>
   <span class="wi-banner-label" id="wi_resume_label">Resume your saved what-if?</span>
   <span class="wi-banner-actions">
@@ -3020,14 +3043,14 @@
     <button type="button" id="wi_resume_discard_btn">Discard</button>
   </span>
 </div>
-<div id="wi_broken_banner" class="wi-banner" hidden>
+<div id="wi_broken_banner" class="wi-banner" hidden inert>
   <span class="wi-banner-icon" aria-hidden="true">&#9670;</span>
   <span class="wi-banner-label">A saved what-if session couldn't be read.</span>
   <span class="wi-banner-actions">
     <button type="button" id="wi_broken_discard_btn">Discard broken what-if</button>
   </span>
 </div>
-<div id="wi_banner" class="wi-banner" hidden>
+<div id="wi_banner" class="wi-banner" hidden inert>
   <span class="wi-banner-icon" aria-hidden="true">&#9670;</span>
   <span class="wi-banner-label">What-If: <b id="wi_banner_name"></b></span>
   <span id="wi_banner_year" class="mini wi-banner-year" hidden></span>
@@ -3046,7 +3069,7 @@
      entry/selection; this owns in-mode editing: rename, activation month, catch-up pace).
      A block-level strip under the banner, toggled by #wi_details_btn; never a popover, since
      its content (a table) reads better inline than in a floating menu. -->
-<div id="wi_details_drawer" class="wi-details-drawer" hidden role="region" aria-labelledby="wi_details_h">
+<div id="wi_details_drawer" class="wi-details-drawer" hidden role="region" aria-labelledby="wi_details_h" inert>
   <div class="subhead" id="wi_details_h" style="margin-top:0">Scenario details</div>
   <div class="wi-details-row">
     <label for="wi_details_name_input">Name</label>
@@ -3071,7 +3094,7 @@
 <!-- TODO-241 / pre-R1 hardening: non-transient (not a toast) notice that a profile flush
      displaced a different lineage than the one it was based on — kept visible until dismissed,
      unlike the transient two-device conflict toast. -->
-<div id="profile_displacement_banner" class="wi-banner profile-displacement-banner" hidden role="status" aria-live="polite">
+<div id="profile_displacement_banner" class="wi-banner profile-displacement-banner" hidden role="status" aria-live="polite" inert>
   <span class="wi-banner-icon" aria-hidden="true">&#9888;</span>
   <span class="wi-banner-label">Your plan replaced a newer server version from another device/restore — the previous version is kept one level back.</span>
   <span class="wi-banner-actions">
@@ -3083,7 +3106,7 @@
      hydrate is correct (a never-synced device has no lineage to prefer), so this is a notice, not
      a choice — but it must not be silent, which was the whole defect. Separate from the banner
      above because that one reports the OPPOSITE direction. -->
-<div id="profile_hydrate_displaced_banner" class="wi-banner profile-displacement-banner" hidden role="status" aria-live="polite">
+<div id="profile_hydrate_displaced_banner" class="wi-banner profile-displacement-banner" hidden role="status" aria-live="polite" inert>
   <span class="wi-banner-icon" aria-hidden="true">&#9888;</span>
   <span class="wi-banner-label">Your saved data arrived from another device and replaced what you had just entered on this one. Nothing you typed here was sent to the server — re-enter it if you still need it.</span>
   <span class="wi-banner-actions">
@@ -3095,7 +3118,7 @@
      silence is what let two of the owner's partner's devices sit on different budgets for days
      while the app looked fine on both. A toast would not do: the state persists across reloads
      until the offer is accepted, so the notice has to persist with it. -->
-<div id="profile_migration_declined_banner" class="wi-banner profile-displacement-banner" hidden role="status" aria-live="polite">
+<div id="profile_migration_declined_banner" class="wi-banner profile-displacement-banner" hidden role="status" aria-live="polite" inert>
   <span class="wi-banner-icon" aria-hidden="true">&#9888;</span>
   <span class="wi-banner-label">This device is not syncing. Your plan is being saved here only, so it will not reach your other devices &mdash; and changes made there will not reach this one.</span>
   <span class="wi-banner-actions">
@@ -3107,7 +3130,7 @@
      vanish before the user notices a planned goal/fund failed to create). Retry re-runs
      materialization over the SAME draftEntities set (idempotent by name, §3.5), so it never
      double-creates the ones that already succeeded. -->
-<div id="wi_materialize_banner" class="wi-banner profile-displacement-banner" hidden role="status" aria-live="polite">
+<div id="wi_materialize_banner" class="wi-banner profile-displacement-banner" hidden role="status" aria-live="polite" inert>
   <span class="wi-banner-icon" aria-hidden="true">&#9888;</span>
   <span class="wi-banner-label" id="wi_materialize_banner_label"></span>
   <span class="wi-banner-actions">
@@ -3121,7 +3144,7 @@
      choice, shown at most once per scope per migration by runPreMigrationSnapshot below. Cancel
      aborts the whole migration for this boot (re-offered next boot); the server-side
      .pre-profile-migration.bak safety copy stays mandatory and automatic either way. -->
-<div id="premigration_modal_backdrop" class="premigration-modal-backdrop" hidden>
+<div id="premigration_modal_backdrop" class="premigration-modal-backdrop" hidden inert>
   <div id="premigration_modal" class="backup-popup premigration-modal" role="dialog" aria-modal="true" aria-labelledby="premigration_modal_h" aria-describedby="premigration_modal_body">
     <div class="subhead" id="premigration_modal_h" style="margin-top:0">Moving to server-backed storage</div>
     <p id="premigration_modal_body" class="mini">Your plan is moving to server-backed storage so it can sync across devices. You can download a safety-copy file first, or continue without one — a server-side safety copy is always taken automatically either way, and nothing on this device is deleted.</p>
@@ -3138,7 +3161,7 @@
      a 30-year forecast built from someone else's numbers with nothing saying so. Marking it is the
      fix; the figures themselves stay, because seeing the thing compute immediately is most of what
      makes a tax calculator legible on day one. -->
-<div class="demo-banner" id="demoBanner" hidden>
+<div class="demo-banner" id="demoBanner" hidden inert>
   <span class="demo-text"><b>These are example figures, not yours.</b> The app ships with a worked
   example so you can see it compute. Replace them with your own numbers — or clear them and start from
   blank.</span>
@@ -3150,7 +3173,7 @@
   <button type="button" id="btnDisclaimerX" class="disclaimer-x" aria-label="Dismiss disclaimer" title="Dismiss">&times;</button>
 </div>
 
-<main class="tab-panel active" id="tab-overview" tabindex="-1">
+<main class="tab-panel active" id="tab-overview" tabindex="-1" inert>
   <div id="ov_out" style="padding:16px 24px 0;max-width:1100px;margin:0 auto">Calculating your money picture…</div>
   <div id="ov_fw" style="padding:6px 24px 24px;max-width:1100px;margin:0 auto">
     <div class="subhead">Net worth forecast</div>
@@ -3206,7 +3229,7 @@
   </div>
 </main>
 
-<main class="tab-panel" id="tab-fire" tabindex="-1" hidden>
+<main class="tab-panel" id="tab-fire" tabindex="-1" hidden inert>
   <div style="padding:16px 24px 24px;max-width:1100px;margin:0 auto">
 
     <!-- 1. Disclaimer strip -->
@@ -3376,7 +3399,7 @@
   </div>
 </main>
 
-<main id="tab-tax" class="tab-panel" tabindex="-1" hidden>
+<main id="tab-tax" class="tab-panel" tabindex="-1" hidden inert>
   <div>
     <!-- Compensation -->
     <section class="card" id="tax_comp_card">
@@ -3785,9 +3808,10 @@
       <h2><span id="f_head">Owed at filing </span><span class="mini" id="f_head_sub" style="text-transform:none;font-weight:var(--fw-normal)">(not withheld from your paycheck)</span></h2>
       <div class="tiles">
         <div class="tile bad" id="f_invtax_tile"><div class="k">Investment tax</div><div class="v mono" id="f_invtax">—</div><div class="s" id="f_invtax_sub"></div></div>
-        <div class="tile"><div class="k">Bonus under-withholding</div><div class="v mono" id="f_uw">—</div><div class="s">22% flat vs. your marginal</div></div>
+        <div class="tile" id="f_uw_tile"><div class="k" id="f_uw_k">Bonus under-withholding</div><div class="v mono" id="f_uw">—</div><div class="s" id="f_uw_sub">22% flat vs. your marginal</div></div>
         <div class="tile warn" id="f_total_tile"><div class="k" id="f_total_k">Total owed at filing</div><div class="v mono" id="f_total">—</div><div class="s" id="f_total_sub">pay via estimates</div></div>
       </div>
+      <p id="f_bonusnote" class="mini" style="margin:8px 0 0" hidden></p>
       <div id="f_invdetail" class="mini muted" style="margin-top:8px"></div>
       <p id="f_lossnote" class="mini" style="margin:8px 0 0" hidden></p>
       <div id="f_415c" class="warn-box" style="display:none;margin-top:8px"></div>
@@ -4021,7 +4045,7 @@
   </div>
 </main>
 
-<main class="tab-panel" id="tab-budget" tabindex="-1" hidden><div class="panel-inner">
+<main class="tab-panel" id="tab-budget" tabindex="-1" hidden inert><div class="panel-inner">
   <div>
     <section class="card" id="bgb_summary_card">
       <h2>Budget summary</h2>
@@ -4212,7 +4236,7 @@
      Discard) shown right under the header while active. -->
 </main>
 
-<main class="tab-panel" id="tab-invest" tabindex="-1" hidden><div class="panel-inner">
+<main class="tab-panel" id="tab-invest" tabindex="-1" hidden inert><div class="panel-inner">
   <!-- Answer before arithmetic, same as Decisions/Car. The mockup proposed folding these
        nineteen inputs behind a "What this is based on" lid; reordering gets the same result
        without reintroducing a disclosure, which is the thing this whole pass has been
@@ -4381,7 +4405,7 @@
 </main>
 
 
-<main class="tab-panel" id="tab-decisions" tabindex="-1" hidden><div class="panel-inner">
+<main class="tab-panel" id="tab-decisions" tabindex="-1" hidden inert><div class="panel-inner">
   <!-- Decisions: the once-every-few-years choices, together where they can be compared.
        House came out of a <details> inside Budget (12 inputs is a tool, not a detail),
        Ventures out of Invest, and Car had a whole tab to itself. None of them belongs in a
@@ -4505,7 +4529,7 @@
     <button class="seed-btn" id="au_tobudget" type="button" style="margin-top:8px">→ Send car payment to Budget</button>
   </section>
 </div></main>
-<main class="tab-panel" id="tab-setup" tabindex="-1" hidden><div class="panel-inner">
+<main class="tab-panel" id="tab-setup" tabindex="-1" hidden inert><div class="panel-inner">
   <!-- Setup: configuration that was living inside working tabs behind five lids. The point is
        that these are SECTIONS on a page, not lids on a page -- a section can simply be visible
        here because it is no longer competing with your budget for the space. Category
@@ -4652,7 +4676,7 @@
     </div>
   </div>
 </main></div>
-<main class="tab-panel" id="tab-actuals" tabindex="-1" hidden>
+<main class="tab-panel" id="tab-actuals" tabindex="-1" hidden inert>
   <!-- Zone A: month context. `ac_monthbar` is what lets the Reports screen hide it (and Sync plan with
        it): a section listed in no screen shows on every screen, and the bar is not a card. -->
   <div id="ac_monthbar" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px">
@@ -5042,6 +5066,21 @@
   }
 })();
 
+/** A page covered for a change of person, or with profiles on and not yet named for anybody, sends
+ *  nothing that changes stored data (ME-75). */
+(function () {
+  if (typeof window.fetch !== 'function') return;
+  const send = window.fetch.bind(window);
+  window.fetch = (url, opts) => {
+    const method = String((opts && opts.method) || 'GET').toUpperCase();
+    const nobody = window.__personHeld || (window.__profilesEnabled !== false && window.__pageScope == null);
+    if (nobody && method !== 'GET' && /^\/api\/(tracking|household)\//.test(String(url))) {
+      return Promise.reject(new TypeError('Not sent: this page is not open for anybody.'));
+    }
+    return send(url, opts);
+  };
+})();
+
 // ---------- Household role gating (0.2.1 "guarded panel opening") ----------
 // The server now flips panel_admin: false so both household members can open the panel, but
 // destructive/export actions stay owner-only server-side (POST /api/tracking/import; GET
@@ -5059,6 +5098,16 @@ window.__role = 'owner';
 // this client-side to detect a shared-browser scopeId mismatch in itc.profile.meta. Defaults to
 // '__owner__' before whoami resolves (and on any resolution failure), matching the fallback above.
 window.__scopeId = '__owner__';
+window.__pageScope = null;
+window.__pageNames = null;
+/** Cancels a request that has no answer after a minute, which also frees the connection it holds: a
+ *  browser keeps only a few to one server. */
+function upToAMinute() {
+  const stop = new AbortController();
+  setTimeout(() => stop.abort(), 60000);
+  return stop.signal;
+}
+
 // Fix B (2026-07-27 account-linking divergence diagnosis, Defect B — THE main prod defect):
 // factored out of the boot IIFE below so the SAME identity-resolution logic can be re-run later
 // in the session (see foregroundResyncAction() near runProfileSyncEngine, ~line 4113) without
@@ -5075,34 +5124,120 @@ window.__scopeId = '__owner__';
 // loss. The fix: a conservative default that ALSO doubles as a failure sentinel is safe at boot
 // and unsafe mid-session — "resolution failed" must be its own distinct NO-DECISION outcome, not
 // silently folded into "resolved to owner". This now returns `null` for every failure case
-// (network error, non-2xx, unparseable/malformed body); ONLY the one boot call site below still
-// applies the conservative owner/'__owner__' default, exactly like the boot fallback above and
-// server.py's own resolve_user() fallback (DEC-031) — every other caller (foregroundResyncAction)
-// must treat null as "no decision" and change nothing. See there for how.
-async function resolveIdentity() {
+// (network error, non-2xx, unparseable/malformed body); the boot leaves the conservative
+// owner/'__owner__' defaults above in place, like server.py's own resolve_user() fallback
+// (DEC-031), and every other caller (foregroundResyncAction) must treat null as "no decision" and
+// change nothing. See there for how.
+async function resolveIdentity(signal = upToAMinute()) {
   let r;
   try {
-    r = await fetch('/api/whoami');
+    r = await fetch('/api/whoami', { cache: 'no-store', signal });
   } catch (e) { return null; }
   if (!r.ok) return null;
   let d;
   try { d = await r.json(); } catch (e) { return null; }
   if (!d || typeof d !== 'object') return null;
+  const name = d.label || d.displayName || null;
+  const account = typeof d.id === 'string' && d.id ? d.id : null;
+  const linked = Array.isArray(d.linkedAccounts) ? d.linkedAccounts.map(a => a.id) : [];
   if (d.role === 'member') {
-    if (typeof d.id !== 'string' || !d.id) return null;   // malformed member payload
-    return { role: 'member', scopeId: d.id };
+    if (!account) return null;   // malformed member payload
+    return { role: 'member', scopeId: account, name: name, account: account, linked: linked };
   }
-  if (d.role === 'owner') return { role: 'owner', scopeId: '__owner__' };
+  if (d.role === 'owner') return { role: 'owner', scopeId: '__owner__', name: name, account: account, linked: linked };
   return null;   // unrecognized/missing role — malformed body, not a resolution
 }
+
+let __startHasNamed = false;
+
+/** The sign-in check made as the page loads. Its answer is the page's identity until the start has
+ *  named somebody, so a later one changes nothing. A failed check leaves the owner defaults above
+ *  standing: with profiles on nothing is wired on them, so they matter only with ?profiles=0. */
 const __roleReady = (async () => {
-  // BOOT-ONLY conservative default (see the BLOCKER FIX note above for why this must NOT be
-  // baked into resolveIdentity() itself): nothing has loaded yet, so falling back to owner on a
-  // failed resolution is exactly today's pre-fix behavior and safe here.
-  const ident = (await resolveIdentity()) ?? { role: 'owner', scopeId: '__owner__' };
+  const ident = await resolveIdentity();
+  if (ident && !__startHasNamed) adoptIdentity(ident);
+  return ident;
+})();
+
+let startPageWiring;
+/** Resolves when this page starts being wired for somebody, which a covered page never does. */
+const __pageWiring = new Promise(done => { startPageWiring = done; });
+
+/** Takes a successful sign-in check as the person this page acts for. */
+function adoptIdentity(ident) {
   window.__role = ident.role;
   window.__scopeId = ident.scopeId;
-})();
+  window.__identityName = ident.name || null;
+}
+
+/** The names one person's what-if records can carry: their account first, then the accounts linked
+ *  to it, then their plan's scope. */
+function recordNames(ident) { return [ident.account].concat(ident.linked || [], ident.scopeId).filter(Boolean); }
+
+/** Records, in window.__pageScope, whose page this is: the first person a sign-in check or a plan
+ *  answer confirms, and nobody else until the page reloads. A plan answer names the account only, so
+ *  a sign-in check, which also names the linked ones, completes the page's names. */
+function confirmPerson(ident) {
+  const changed = identityChanged(window.__role, window.__scopeId, ident);
+  adoptIdentity(ident);
+  if (window.__pageScope == null) window.__pageScope = ident.scopeId;
+  if (ident.account && ident.scopeId === window.__pageScope && (ident.linked || !window.__pageNames)) {
+    window.__pageNames = recordNames(ident);
+  }
+  if (changed && typeof applyMemberGating === 'function') applyMemberGating();
+}
+
+/** Names this page for `person` as it starts. The start takes a member's controls away later, once
+ *  they are wired: confirmPerson() on its own would see the role change and take them away first. An
+ *  answer that names the page long after it loaded may have been given before the sign-in changed, so
+ *  a fresh check follows at once. */
+function nameThisPage(person) {
+  adoptIdentity(person);
+  confirmPerson(person);
+  if (performance.now() > PERSON_RECHECK_AFTER_MS) foregroundResyncAction();
+}
+
+/** Whose plan this browser holds; null when nobody is on record. */
+function storedPlanOwner() {
+  const meta = getProfileMeta();
+  return meta && meta.scopeId != null ? meta.scopeId : null;
+}
+
+/** True when the stored plan has to make way for `scopeId`'s own: it is on record as someone else's, or
+ *  a replacement of someone else's plan was cut short. */
+function storedPlanIsAnothers(scopeId) {
+  const meta = getProfileMeta();
+  const replaced = meta && meta.hydrating && meta.hydrating.replaced;
+  const owner = storedPlanOwner();
+  return (owner != null && owner !== scopeId) || (!!replaced && replaced !== scopeId);
+}
+
+/** True when the server says `scopeId`'s profile was folded into the signed-in one. */
+function promotedFrom(scopeId) {
+  return Array.isArray(window.__profilePromotedFrom) && window.__profilePromotedFrom.indexOf(scopeId) !== -1;
+}
+
+/** Whose plan is stored and whose page this is: false while nobody has been named for the page, while
+ *  a change of person is being handled, and once the stored plan is on record as someone else's. A
+ *  promoted account keeps its plan. The answer holds only until the next wait, so ask
+ *  again after every one: mayWritePlan() before a direct write, pageIsStillMine() before a request that
+ *  changes data. The one exception is the schedule catch-up, which asks mayWritePlan() only: it runs on
+ *  every refresh of the ledger, and it posts nothing but what is already due for whoever is signed
+ *  in. */
+function planIsMine() {
+  if (window.__profilesEnabled === false) return true;
+  if (window.__personHeld || window.__pageScope == null) return false;
+  const owner = storedPlanOwner();
+  return owner == null || owner === window.__pageScope || promotedFrom(owner);
+}
+
+/** planIsMine() for a write. A refusal also has the sign-in checked, so that a window which has not
+ *  noticed the change does not go on refusing in silence. */
+function mayWritePlan() {
+  if (planIsMine()) return true;
+  if (!window.__personHeld) scheduleForegroundResync();
+  return false;
+}
 
 // ---------- HA theme adapter (DEC-024; shipping default + persistent picker) ----------
 // server.py's index() route optionally injects window.__HA_THEME (see load_theme() /
@@ -5829,8 +5964,12 @@ function wiOwnerId() {
 // these two functions so live-mode behavior is byte-identical to before this refactor (out of
 // mode, persist() === localStorage.setItem and load() === localStorage.getItem, exactly as
 // today), while in What-If Mode every read/write is redirected into the session blob instead.
-function persist(key, valueStr) {
-  if (WhatIf.suppress) return;
+/** Set by the first change on this page. Until then a first paint is no reason to save a plan that
+ *  came from the server: one an earlier release saved can come out of it looking different (ME-75). */
+let __pageEdited = false;
+
+function persist(key, valueStr, opts) {
+  if (WhatIf.suppress || window.__personHeld) return;
   if (WhatIf.active) {
     if (!WhatIf.session) return;
     if (WI_RAW_KEYS.has(key)) {
@@ -5839,14 +5978,17 @@ function persist(key, valueStr) {
       let v; try { v = JSON.parse(valueStr); } catch (e) { return; }
       WhatIf.session.live[key] = v;
     }
-    try { localStorage.setItem(WI_SESSION_KEY, JSON.stringify(WhatIf.session)); } catch (e) {}
+    wiSaveSession();
     return;
   }
+  if (BACKUP_CLIENT_KEYS.includes(key) && !mayWritePlan()) return;
   // An identical re-save is not a change. bgbBaseAutoFill()/render() re-persist the same bytes on a plain
   // visit to Budget; marking the profile dirty for that made an out-of-date device PUT its old blob over
   // the server's newer one (2026-10-23, card groups lost). A key not yet stored still counts as a change.
-  try { if (localStorage.getItem(key) === valueStr) return; } catch (e) {}
+  let before = null;
+  try { before = localStorage.getItem(key); if (before === valueStr) return; } catch (e) {}
   try { localStorage.setItem(key, valueStr); } catch (e) {}
+  if (opts && opts.paint && !__pageEdited && (getProfileMeta() || {}).lastSyncedAt != null) return;
   // S1.2 §6.1 autosave hook — LIVE branch only. Structurally unreachable in What-If Mode (the
   // active branch above returns before this line) and during boot/every mode transition (the
   // suppress guard above short-circuits first). Dirties+schedules a flush ONLY for the profile
@@ -5886,6 +6028,79 @@ function wiScopedSnapshotLive() {
   return out;
 }
 
+const WI_ASIDE_KEY = 'itc.whatif.aside';
+const WI_OWNED_RECORDS = [[WI_SESSION_KEY, 'session', r => r.meta], [WI_PENDING_MATERIALIZE_KEY, 'pending', r => r]];
+
+/** The names this page's person goes by on a what-if record; only their scope until a sign-in check
+ *  has named their account. A record made here takes the first. */
+function wiMyNames() { return window.__pageNames || [window.__pageScope]; }
+
+/** A parked what-if or half-finished activation belongs to whoever made it. */
+function wiIsAnothers(person) {
+  return !!person && window.__pageScope != null && wiMyNames().indexOf(person) < 0;
+}
+
+/** Sets aside the records someone else made and brings back those under any of `names`. A record with
+ *  no name on it belongs to whoever the stored plan was labelled for. */
+function wiSortByPerson(names, priorLabel) {
+  try {
+    const aside = JSON.parse(localStorage.getItem(WI_ASIDE_KEY) || '{}');
+    let moved = false;
+    WI_OWNED_RECORDS.forEach(([key, slot, named]) => {
+      let record = null;
+      try { record = JSON.parse(localStorage.getItem(key)); } catch (e) {}
+      const stamp = record && named(record);
+      const maker = stamp ? stamp.person || priorLabel : null;
+      if (maker && names.indexOf(maker) < 0) {
+        stamp.person = maker;
+        (aside[maker] = aside[maker] || {})[slot] = JSON.stringify(record);
+        localStorage.removeItem(key);
+        moved = true;
+      }
+      names.forEach(name => {
+        if (aside[name] && aside[name][slot] && !localStorage.getItem(key)) {
+          localStorage.setItem(key, aside[name][slot]);
+          delete aside[name][slot];
+          moved = true;
+        }
+      });
+    });
+    if (moved) localStorage.setItem(WI_ASIDE_KEY, JSON.stringify(aside));
+  } catch (e) {}
+}
+
+/** The open what-if, written to its slot. Refused once the stored plan is someone else's, whose
+ *  records the slot then holds. */
+function wiSaveSession() {
+  if (!mayWritePlan()) return;
+  try { localStorage.setItem(WI_SESSION_KEY, JSON.stringify(WhatIf.session)); } catch (e) {}
+}
+
+/** Empties the what-if slot, unless what it holds is someone else's. */
+function wiDropSession() {
+  if (!mayWritePlan()) return;
+  try { localStorage.removeItem(WI_SESSION_KEY); } catch (e) {}
+}
+
+/** Keeps a half-finished activation for the person who made it: in the slot while this browser's
+ *  plan is theirs, set aside for them otherwise. */
+function wiKeepPending(record) {
+  try {
+    if (planIsMine()) { localStorage.setItem(WI_PENDING_MATERIALIZE_KEY, JSON.stringify(record)); return; }
+    const aside = JSON.parse(localStorage.getItem(WI_ASIDE_KEY) || '{}');
+    (aside[record.person] = aside[record.person] || {}).pending = JSON.stringify(record);
+    localStorage.setItem(WI_ASIDE_KEY, JSON.stringify(aside));
+  } catch (e) {}
+}
+
+/** Forgets a finished or dismissed activation, and no other record in the slot. */
+function wiDropPending(scenarioId) {
+  try {
+    const kept = JSON.parse(localStorage.getItem(WI_PENDING_MATERIALIZE_KEY));
+    if (kept && kept.scenarioId === scenarioId) localStorage.removeItem(WI_PENDING_MATERIALIZE_KEY);
+  } catch (e) {}
+}
+
 // Boot-time check (runs once, after the first settling recompute — never auto-enters a mode).
 // Corrupt-blob resilience: an unparsable session blob never blocks boot and is never silently
 // removed — it surfaces a "Discard broken what-if" affordance instead (DEC-018 M2).
@@ -5899,6 +6114,7 @@ function wiCheckResumeOnBoot() {
     if (el) el.hidden = false;
     return;
   }
+  if (wiIsAnothers(session.meta && session.meta.person)) return;
   const el = document.getElementById('wi_resume_banner');
   if (el) {
     const lbl = document.getElementById('wi_resume_label');
@@ -5918,7 +6134,7 @@ function wiCheckResumeOnBoot() {
 async function wiCheckPendingMaterializeOnBoot() {
   let pending = null;
   try { pending = JSON.parse(localStorage.getItem(WI_PENDING_MATERIALIZE_KEY)); } catch (e) { pending = null; }
-  if (!pending || !pending.scenarioId || !pending.draftEntities) return;
+  if (!pending || !pending.scenarioId || !pending.draftEntities || wiIsAnothers(pending.person)) return;
   if (typeof window.wiMaterializeAndRecord !== 'function') return;
   const r = await window.wiMaterializeAndRecord(
     pending.draftEntities, pending.scenarioId, pending.doneGoals || {}, pending.doneFunds || {});
@@ -6706,7 +6922,7 @@ function jcPayPhases(o) {
 
 window.__clientMath = { isoLocalDate, rn, fmtUSDval, fmtUSD2val, resolveAnnual, annualSalary, householdCashSalary, sxHouseholdWages, rothIraCapFromResult, rothIraMagiDelta, pctMode, fieldCadence,
   sniffBackupShape, validateFpsEnvelope, buildBackupEnvelope, collectBackupClientKeys, writeBackupClientKeys, planBackupRestore, resolveCsvRange,
-  rosterDisplayName, foldCategoriesByCountsAs, identityChanged, shouldSnapshotDirtyEditOnIdentityChange,
+  rosterDisplayName, foldCategoriesByCountsAs, identityChanged,
   jcHsaEligibleMonths, jcHsaLimit, jcFeasibility, jcExcessSocialSecurity,
   jcMatchForgone, jcBlendedYear, jcMonthsBetween, jcIraMonthsLeft,
   jcPaydaysRemaining, jcPaydaySlots, jcRollToPayday, jcFederalHolidays, jcScheduleAnchor,
@@ -6724,10 +6940,10 @@ const $ = id => document.getElementById(id);
 const fmt$ = n => (n < 0 ? '-' : '') + '$' + Math.abs(n).toLocaleString(undefined, { maximumFractionDigits: 0 });
 const fmtPct = n => (n * 100).toFixed(2) + '%';
 let _toastTimer;
-function showToast(msg) {
+function showToast(msg, ms) {
   const t = $('toast'); if (!t) return;
   t.textContent = msg; t.classList.add('show');
-  clearTimeout(_toastTimer); _toastTimer = setTimeout(() => t.classList.remove('show'), 2800);
+  clearTimeout(_toastTimer); _toastTimer = setTimeout(() => t.classList.remove('show'), ms || 2800);
 }
 
 // Dismissible header disclaimer (round-2 header consolidation). All localStorage access is
@@ -7001,15 +7217,13 @@ function updateLimitHints() {
 // entered, AND at least one relevant deduction present.
 //
 // Deliberately narrower than the ticket's literal "401(k)/HSA/medical/dental/vision" trigger
-// list: `fica_wages_primary = max(0, salary + taxable_additions - hsa - mdv)` has NO
-// trad_401k term (only hsa + mdv reduce it -- confirmed against calculator.py's actual
-// formula, not just its inline comment, which claims "ALL of trad_401k/hsa/mdv" and is
-// stale relative to its own code). trad401k also can't cause this specific box-swap
-// divergence even indirectly: fed_wages/ca_wages are computed from the household SUM
-// (salary + spouse), so splitting the same total across the two boxes never changes them --
-// only the FICA per-person split does. Triggering on trad401k alone (no hsa/mdv) would show
-// a note whose own text doesn't apply to anything the household actually entered. Flagged in
-// the report rather than silently matching the ticket's literal field list.
+// list: without an HSA the 401(k) moves no FICA wage base. With one, it limits how much of
+// the HSA the primary's own pay can hold, and that HSA already shows the note. fed_wages and
+// state_wages are computed from the household SUM (salary + spouse), so splitting the same total
+// across the two boxes never changes them -- only the FICA per-person split does. Triggering on
+// trad401k alone (no hsa/mdv) would show a note whose own text doesn't apply to anything the
+// household actually entered. Flagged in the report rather than silently matching the ticket's
+// literal field list.
 //
 // One wording for both the ordinary "misattributed" case and the more extreme case where
 // deductions exceed the primary's own wage box (excess FICA benefit floored to $0 instead of
@@ -7286,7 +7500,7 @@ function setStatus(msg, isErr = false) {
 // ---------- Render ----------
 let filingUserHasEdited = false;
 let filingSayTimer = 0;
-function announceFilingLoss(text) {
+function announceFiling(text) {
   const live = $('f_live');
   if (!live) return;
   clearTimeout(filingSayTimer);
@@ -7426,45 +7640,70 @@ function render(r) {
   const cl = inv.capitalLoss || {};
   const ded = cl.deducted || 0, carry = cl.carryForward || 0;
   const hasLoss = Math.round(ded) > 0 || Math.round(carry) > 0;
-  const total = invTax + Math.max(0, uw);
-  const invRounded = Math.round(invTax), totalRounded = Math.round(total);
+  const toDollars = v => Math.sign(v) * Math.round(Math.abs(v)) || 0;
+  const invRounded = toDollars(invTax), uwRounded = toDollars(uw);
+  const totalRounded = invRounded + uwRounded;
+  const overWithheld = uwRounded < 0;
   const money = v => fmt$(Math.round(v) ? v : 0);
-  const waRounded = Math.round(inv.waCapGainsTax || 0);
+  const waRounded = toDollars(inv.waCapGainsTax || 0);
   const federalSaving = waRounded - totalRounded;
   const waStillOwed = waRounded > 0 && federalSaving > 0;
   const eO = (disp.espp || {}).ordinaryIncome || 0, eC = (disp.espp || {}).capitalGain || 0;
   const rC = (disp.rsu || {}).capitalGain || 0;
   const esppFell = eC <= -0.5 && eO >= 0.5;
+  const investmentEntered = [inv.longTermGains, inv.shortTermGains, inv.ordinaryDividends,
+    inv.qualifiedDividends, inv.taxableInterest].some(v => v > 0) || eO >= 0.5 || eC >= 0.5 || rC >= 0.5;
   const fc = $('filingCard');
   if (fc) {
-    fc.style.display = (hasLoss || invTax > 0 || uw > 0 || over415 > 0 || (sh.priorYearFedTax || 0) > 0) ? '' : 'none';
+    fc.style.display = (hasLoss || invRounded > 0 || uwRounded !== 0 || over415 > 0 || (sh.priorYearFedTax || 0) > 0 || investmentEntered) ? '' : 'none';
     const back = totalRounded < 0;
     $('f_head').textContent = back ? 'Back at filing ' : 'Owed at filing ';
     $('f_head_sub').textContent = back ? '(not in your take-home)' : '(not withheld from your paycheck)';
 
-    $('f_invtax_tile').className = invRounded < 0 ? 'tile good' : (hasLoss && invRounded === 0 ? 'tile' : 'tile bad');
-    $('f_invtax').textContent = money(invTax);
+    const onlyBonusIsShort = invRounded === 0 && uwRounded > 0 && !hasLoss;
+    $('f_invtax_tile').className = invRounded < 0 ? 'tile good' : (invRounded > 0 || onlyBonusIsShort ? 'tile bad' : 'tile');
+    $('f_invtax').textContent = fmt$(invRounded);
     const breakdown = `LTCG ${fmt$(inv.ltcgTax)} · NIIT ${fmt$(inv.niit)} · ord ${money(inv.ordinaryPortionTax)}` + (inv.waCapGainsTax > 0 ? ` · WA excise ${fmt$(inv.waCapGainsTax)}` : '');
     let invSub = '—';
     if (waRounded > 0) invSub = breakdown;
     else if (invRounded < 0) invSub = 'lower tax, because of your loss';
-    else if (hasLoss && invRounded === 0) invSub = 'none this year';
-    else if (invTax > 0) invSub = breakdown;
+    else if (invRounded > 0) invSub = breakdown;
+    else if (!onlyBonusIsShort && (hasLoss || investmentEntered)) invSub = 'none this year';
     $('f_invtax_sub').textContent = invSub;
-    $('f_uw').textContent = fmt$(uw);
 
-    $('f_total_tile').className = back ? 'tile good' : (hasLoss && totalRounded === 0 ? 'tile' : 'tile warn');
+    $('f_uw_tile').className = overWithheld ? 'tile good' : 'tile';
+    $('f_uw_k').textContent = overWithheld ? 'Extra tax taken from bonus' : 'Bonus under-withholding';
+    $('f_uw').textContent = fmt$(uwRounded);
+    $('f_uw_sub').textContent = overWithheld ? '22% was taken, more than the tax due on it' : '22% flat vs. your marginal';
+
+    $('f_total_tile').className = back ? 'tile good' : (totalRounded === 0 ? 'tile' : 'tile warn');
     $('f_total_k').textContent = back ? 'Total back at filing' : 'Total owed at filing';
-    $('f_total').textContent = money(back ? -total : total);
+    $('f_total').textContent = fmt$(Math.abs(totalRounded));
+    const seeEstimates = !waStillOwed && totalRounded <= 0 && (sh.shortfall || 0) > 0;
     let totalSub = 'pay via estimates';
     if (waStillOwed) totalSub = `${fmt$(federalSaving)} off your federal tax, ${fmt$(waRounded)} still owed to Washington`;
-    else if (back) totalSub = 'as a refund, or less to pay';
-    else if (hasLoss && totalRounded === 0) totalSub = 'nothing to pay';
+    else if (back) totalSub = seeEstimates ? 'as a refund, or less to pay at filing, but see estimates below' : 'as a refund, or less to pay';
+    else if (totalRounded === 0) totalSub = seeEstimates ? 'nothing to pay at filing, but see estimates below' : 'nothing to pay';
     $('f_total_sub').textContent = totalSub;
+
+    let bonusText = '';
+    if (overWithheld) {
+      let effect;
+      if (waRounded > 0) effect = `The extra counts only toward your federal tax, not the ${fmt$(waRounded)} you owe Washington.`;
+      else if (invRounded === 0) effect = 'When you file, the extra lowers what you pay or comes back to you.';
+      else if (invRounded < 0) effect = `Your loss lowers your tax by another ${fmt$(-invRounded)}, so together they come to ${fmt$(-totalRounded)}.`;
+      else if (totalRounded < 0) effect = `The extra covers the ${fmt$(invRounded)} investment tax and leaves ${fmt$(-totalRounded)}.`;
+      else if (totalRounded === 0) effect = `The extra covers the ${fmt$(invRounded)} investment tax exactly.`;
+      else effect = `The extra pays part of the ${fmt$(invRounded)} investment tax. ${fmt$(totalRounded)} is still owed.`;
+      bonusText = `This assumes your employer took 22% of your bonus for federal tax. That is ${fmt$(-uwRounded)} more than the tax due on it. ${effect} This is not your whole tax return: it counts only your bonus and investments.`;
+    }
+    const bonusNote = $('f_bonusnote');
+    bonusNote.hidden = !bonusText;
+    bonusNote.textContent = bonusText;
 
     const esppOrd = (disp.addedOrdinaryIncome || 0);
     const invIncome = (inv.ordinaryAdditions || 0) + (inv.preferentialIncome || 0);
-    const paidNote = 'Paid via quarterly estimates or at filing — not withheld.';
+    const paidNote = overWithheld && totalRounded <= 0 && !waRounded ? '' : 'Paid via quarterly estimates or at filing — not withheld.';
     let detail = '';
     if (invTax > 0 && ded < 0.5) {
       detail = `On ${fmt$(invIncome)} of investment income (NIIT MAGI ${fmt$(inv.magiNiit)})` + (esppOrd > 0 ? `, incl. ${fmt$(esppOrd)} ESPP ordinary income from share sales` : '') + `. ${paidNote}`;
@@ -7475,7 +7714,7 @@ function render(r) {
     } else if (invTax > 0) {
       detail = paidNote;
     }
-    $('f_invdetail').textContent = detail;
+    $('f_invdetail').textContent = detail.trim();
 
     const sentences = [];
     if (inv.capitalLoss && (eC <= -0.5 || rC <= -0.5)) {
@@ -7492,8 +7731,8 @@ function render(r) {
     const note = $('f_lossnote');
     note.hidden = !sentences.length;
     note.innerHTML = sentences.join(' ');
-    announceFilingLoss(hasLoss && sentences.length
-      ? `${$('f_total_k').textContent}: ${$('f_total').textContent}${waStillOwed ? `, ${totalSub}` : ''}. ${note.textContent}` : '');
+    announceFiling(overWithheld || (hasLoss && sentences.length)
+      ? `${$('f_total_k').textContent}: ${$('f_total').textContent}${waStillOwed || seeEstimates ? `, ${totalSub}` : ''}. ${[bonusText, note.textContent].filter(Boolean).join(' ')}` : '');
 
     const w415 = $('f_415c');
     if (over415 > 0) {
@@ -7520,7 +7759,7 @@ function render(r) {
   const wageRows = [
     ['Federal Box 1 (income tax)', r.wages.fedWages, 'Salary + ER stock + GTLI − 401(k) Trad − HSA'],
     ['Federal taxable income',      r.wages.fedTaxable, 'After federal standard deduction'],
-    ['FICA (Box 3/5)',               r.wages.ficaWages, 'Salary + ER stock + GTLI − HSA (401k Trad not exempt)'],
+    ['FICA (Box 3/5)',               r.wages.ficaWages, 'Salary + ER stock + GTLI − HSA from your pay (401k Trad not exempt)'],
   ];
   for (const [k, v, note] of wageRows) {
     const tr = document.createElement('tr');
@@ -8170,7 +8409,7 @@ async function renderOwnerTransferList() {
   el.textContent = 'Loading…';
   let data;
   try {
-    const r = await fetch('/api/whoami');
+    const r = await fetch('/api/whoami', { cache: 'no-store' });
     if (!r.ok) throw new Error('whoami ' + r.status);
     data = await r.json();
   } catch (e) {
@@ -8215,7 +8454,7 @@ async function ownerTransferTo(toUserId, displayLabel) {
     'you become a member with a fresh workspace; this cannot be undone in-app — the new ' +
     'owner would transfer back.\n\nContinue?'
   );
-  if (!ok) return;
+  if (!ok || !(await pageIsStillMine())) return;
   try {
     const r = await fetch('/api/tracking/owner-transfer', {
       method: 'POST',
@@ -8253,7 +8492,7 @@ async function renderLinkedAccountsPanel() {
   listEl.textContent = 'Loading…';
   let data;
   try {
-    const r = await fetch('/api/whoami');
+    const r = await fetch('/api/whoami', { cache: 'no-store' });
     if (!r.ok) throw new Error('whoami ' + r.status);
     data = await r.json();
   } catch (e) {
@@ -8286,6 +8525,7 @@ async function renderLinkedAccountsPanel() {
 }
 async function generateLinkCode() {
   const codeDisplay = $('link_code_display');
+  if (!(await pageIsStillMine())) return;
   try {
     const r = await fetch('/api/tracking/link-code', { method: 'POST' });
     if (!r.ok) {
@@ -8314,7 +8554,7 @@ async function generateLinkCode() {
 async function submitLinkCode() {
   const input = $('link_code_input');
   const code = input ? input.value.trim() : '';
-  if (!code) return;
+  if (!code || !(await pageIsStillMine())) return;
   try {
     const r = await fetch('/api/tracking/link', {
       method: 'POST',
@@ -8341,7 +8581,7 @@ async function unlinkAccount(aliasId, displayLabel) {
     'to its own separate workspace — any data it had before linking becomes reachable ' +
     'there again.\n\nContinue?'
   );
-  if (!ok) return;
+  if (!ok || !(await pageIsStillMine())) return;
   try {
     const r = await fetch('/api/tracking/link/' + encodeURIComponent(aliasId), { method: 'DELETE' });
     if (!r.ok) {
@@ -8356,16 +8596,16 @@ async function unlinkAccount(aliasId, displayLabel) {
   renderLinkedAccountsPanel();
 }
 
-function reset() {
-  if (wiBlockIfActive('reset')) return;
+async function reset() {
+  if (window.__personHeld || wiBlockIfActive('reset')) return;
   if (!confirm('Reset all values to defaults?')) return;
+  if (!(await pageIsStillMine())) return;
   localStorage.removeItem(STORAGE_KEY);
-  // S1.2 reload-door (Mechanism 2, docs/s1_2-migration-design.md §6.1): delete the profile sync
+  // S1.2 reload-door (Mechanism 2, docs/s1_2-migration-design.md §6.1): reset the profile sync
   // bookkeeping BEFORE the reload, not merely mark it dirty. This makes present-clean structurally
-  // UNREACHABLE post-reload (no `scopeId` left to compare) so the boot can never collapse to
-  // 'empty'→HYDRATE and silently resurrect the values just reset away — it lands on
-  // present-no-meta → a FLUSH cell (X1/M3) instead. Must execute before location.reload() fires.
-  try { localStorage.removeItem(PROFILE_META_KEY); } catch (e) {}
+  // UNREACHABLE post-reload so the boot can never collapse to 'empty'→HYDRATE and silently resurrect
+  // the values just reset away — it lands on present-no-meta → a FLUSH cell (X1/M3) instead.
+  keepOwnerForFirstUpload();
   location.reload();
 }
 
@@ -8448,6 +8688,22 @@ function getProfileMeta() {
   if (!raw) return null;
   try { const m = JSON.parse(raw); return (m && typeof m === 'object') ? m : null; } catch (e) { return null; }
 }
+
+/** The label the stored plan's figures carried when this script started. Some screens read the plan
+ *  while the page loads, so another label since then means they may hold somebody else's figures. A
+ *  replacement writes the new label before the new figures, so while one is under way the figures
+ *  still go by the earlier person's. */
+const PROFILE_LABEL_AT_LOAD = (() => {
+  const meta = getProfileMeta() || {};
+  return (meta.hydrating && meta.hydrating.replaced) || meta.scopeId || null;
+})();
+
+/** True when another window has relabelled the stored plan since this page's script started. */
+function planRelabelledSinceLoad() {
+  const meta = getProfileMeta() || {};
+  return PROFILE_LABEL_AT_LOAD != null && meta.scopeId !== PROFILE_LABEL_AT_LOAD;
+}
+
 // Merge-write: `patch` fields overwrite, everything else carries over from the current meta (or a
 // fresh default shape if none exists yet).
 function setProfileMeta(patch) {
@@ -8463,6 +8719,20 @@ function setProfileMeta(patch) {
   const next = Object.assign({}, cur, patch);
   try { localStorage.setItem(PROFILE_META_KEY, JSON.stringify(next)); } catch (e) {}
   return next;
+}
+
+/** The sync record a reset or a restore leaves behind (S1.2 §6.1, ME-75). The plan here is not the
+ *  server's yet, and the record says so: after the reload it reads as present-no-meta, so the boot
+ *  uploads what is here instead of hydrating over it. It names the page's own person, so that nobody
+ *  else takes the plan for theirs by opening the app first. With ?profiles=0 the stored plan may be
+ *  someone else's, and its label is kept. */
+function keepOwnerForFirstUpload() {
+  const owner = window.__profilesEnabled === false ? storedPlanOwner() || window.__pageScope : window.__pageScope;
+  try {
+    if (!owner) { localStorage.removeItem(PROFILE_META_KEY); return; }
+    localStorage.setItem(PROFILE_META_KEY, JSON.stringify({ version: 1, scopeId: owner, needsFirstUpload: true,
+      dirty: false, stateVersion: 0, lastSyncedAt: null, snapshotDone: false, hydrating: null, editSeq: 0 }));
+  } catch (e) {}
 }
 
 // §4.0 derived-state rules — local cache state is derived, never stored twice. Key presence is
@@ -8581,7 +8851,7 @@ function deriveLocalProfileState(meta, scopeId, liveKeyFallback) {
     const wasPromoted = Array.isArray(promotedIds) && promotedIds.indexOf(meta.scopeId) !== -1;
     if (!wasPromoted) return 'empty';
   }
-  if (!meta) return 'present-no-meta';
+  if (!meta || meta.needsFirstUpload) return 'present-no-meta';
   return meta.dirty === true ? 'present-dirty' : 'present-clean';
 }
 
@@ -8647,6 +8917,8 @@ function markProfileDirty() {
     if (__repaintSuppress) __repaintDeferredDirty = true;
     return;
   }
+  if (!mayWritePlan()) return;
+  __pageEdited = true;
   // Attribute THIS mark before anything else can move: a mark that follows a real interaction
   // inside the window is a user edit; a mark with no interaction behind it is the app saving its
   // own repaint. Latched, never cleared — one genuine edit makes the whole session's local state
@@ -8658,7 +8930,8 @@ function markProfileDirty() {
   // during their own async work, instead of trusting a boolean that a second edit can't move.
   const cur = getProfileMeta();
   const nextSeq = (cur && typeof cur.editSeq === 'number' ? cur.editSeq : 0) + 1;
-  setProfileMeta({ dirty: true, scopeId: window.__scopeId || null, editSeq: nextSeq });
+  setProfileMeta({ dirty: true, needsFirstUpload: false, editSeq: nextSeq,
+    scopeId: storedPlanOwner() || window.__pageScope });
   scheduleProfileFlush();
 }
 // A removal is a mutation (§6.1 Mechanism 1) — but unlike an edit it leaves NOTHING behind to
@@ -8668,7 +8941,7 @@ function markProfileDirty() {
 // or a key would sit permanently exempt from eviction recovery with no flush ever coming to clear
 // it. Cleared by doProfileFlush/doHydrate on success — see both.
 function markProfileKeyRemoved(k) {
-  if (WhatIf.active || WhatIf.suppress) return;
+  if (WhatIf.active || WhatIf.suppress || !mayWritePlan()) return;
   const cur = getProfileMeta();
   const prev = (cur && Array.isArray(cur.removedKeys)) ? cur.removedKeys : [];
   if (prev.indexOf(k) < 0) setProfileMeta({ removedKeys: prev.concat([k]) });
@@ -8710,7 +8983,7 @@ async function profileFlushExecutor() {
   if (!window.__profilesEnabled) return;   // R1 gate (DEC-035): engine disabled — dirty state accumulates locally, no flush
   if (WhatIf.active || WhatIf.suppress) { scheduleProfileFlush(); return; }
   if (!window.__profileSyncEngineSettled) { scheduleProfileFlush(); return; }
-  if (window.__profileMigrationPending) return;
+  if (window.__profileMigrationPending || !planIsMine()) return;
   const meta = getProfileMeta();
   if (!meta || meta.dirty !== true) return;
   __profileFlushInFlight = true;
@@ -8734,6 +9007,8 @@ async function profileFlushExecutor() {
 // edit-sequence counter markProfileDirty() bumps (see there) to the exact blob this PUT is
 // carrying; the compare-and-clear below only clears `dirty` if nothing has edited since.
 async function doProfileFlush(isMigration) {
+  if (!planIsMine()) return false;
+  const sentFor = window.__scopeId;
   const meta = getProfileMeta() || {};
   const blob = { version: 3, keys: collectBackupClientKeys() };
   // BUG-0068, THE IN-SESSION FORM — and the boot guard is structurally blind to it. An eviction
@@ -8802,6 +9077,7 @@ async function doProfileFlush(isMigration) {
   }
   if (!res.ok) return false;
   let out; try { out = await res.json(); } catch (e) { return false; }
+  if (window.__scopeId !== sentFor || !planIsMine()) return false;
   // Fix F2 compare-and-clear: `stateVersion`/`lastSyncedAt` are always safe to advance (the
   // server really is at `out.stateVersion` now, regardless of what happened locally since) --
   // only the `dirty` clear itself is conditional on the edit sequence still matching what this
@@ -8810,6 +9086,7 @@ async function doProfileFlush(isMigration) {
   const editedDuringFlush = liveMeta.editSeq !== seqAtCapture;
   setProfileMeta(Object.assign(
     { stateVersion: out.stateVersion, scopeId: window.__scopeId || meta.scopeId || null,
+      needsFirstUpload: false,
       // Unconditional, unlike the `dirty` clear below: the server really does hold exactly these
       // keys now, whatever else may have changed locally while this PUT was in flight.
       syncedKeys: Object.keys(blob.keys),
@@ -8850,6 +9127,18 @@ async function doProfileFlush(isMigration) {
 function noteProfilePromotions(server) {
   window.__profilePromotedFrom = (server && Array.isArray(server.promotedFrom))
     ? server.promotedFrom : null;
+}
+
+/** Names the stored plan for `scopeId` before it is replaced, and records whose it was, so that a
+ *  replacement cut short is not taken for a finished one. False when storage did not take the label:
+ *  the plan must then stay as it is. */
+function labelForReplacement(scopeId, versions) {
+  const meta = getProfileMeta();
+  const replaced = (meta && meta.hydrating && meta.hydrating.replaced) || storedPlanOwner();
+  setProfileMeta({ scopeId: scopeId,
+    hydrating: Object.assign(replaced && replaced !== scopeId ? { replaced: replaced } : {}, versions) });
+  const now = getProfileMeta();
+  return !!now && now.scopeId === scopeId && !!now.hydrating;
 }
 
 async function doHydrate(server, scopeId, isCrashRecovery) {
@@ -8896,14 +9185,14 @@ async function doHydrate(server, scopeId, isCrashRecovery) {
   // Only says so when a HUMAN actually caused the edit — see markProfileDirty's intent note. A
   // fresh device whose dirty bit came from the boot repaint gets no banner, which is the common
   // case and must stay quiet, or every first sync on every new device cries wolf.
+  const fromVersion = meta ? (meta.stateVersion || 0) : 0;
+  const toVersion = server.stateVersion || 0;
+  const seqAtEntry = meta ? meta.editSeq : undefined;   // Fix F2: same compare-and-clear guard as doProfileFlush
+  if (!labelForReplacement(scopeId, { fromVersion: fromVersion, toVersion: toVersion })) return false;
   if (!isCrashRecovery && meta && meta.dirty === true && meta.lastSyncedAt == null
       && __profileUserEditThisSession) {
     try { showProfileHydrateDisplacedBanner(); } catch (e) {}
   }
-  const fromVersion = meta ? (meta.stateVersion || 0) : 0;
-  const toVersion = server.stateVersion || 0;
-  const seqAtEntry = meta ? meta.editSeq : undefined;   // Fix F2: same compare-and-clear guard as doProfileFlush
-  setProfileMeta({ hydrating: { fromVersion: fromVersion, toVersion: toVersion }, scopeId: scopeId });
   writeBackupClientKeys((server.blob && server.blob.keys) || {});
   // Fix F2 (applied here too, per the fix — same isCrashRecovery opt-out as F1 above and for the
   // identical reason): writeBackupClientKeys() above is synchronous today, so nothing can
@@ -8920,10 +9209,12 @@ async function doHydrate(server, scopeId, isCrashRecovery) {
     // HYDRATE-REPLACE just overwrote local wholesale from the server, so any pending removal
     // intent has been superseded by what the server actually holds — a stale tombstone would
     // otherwise exempt a key that is now present from eviction recovery for good.
-    dirty: false, stateVersion: toVersion, scopeId: scopeId, hydrating: null, removedKeys: [],
+    dirty: false, stateVersion: toVersion, scopeId: scopeId, needsFirstUpload: false,
+    hydrating: null, removedKeys: [],
     syncedKeys: Object.keys((server && server.blob && server.blob.keys) || {}),
     lastSyncedAt: server.updatedAt || new Date().toISOString(),
   });
+  __pageEdited = false;
   // Fix A (2026-07-27 diagnosis, Defect A): tells every caller a hydrate actually happened, so
   // runProfileSyncEngineImpl (below) knows when to repaint — this function only ever writes
   // localStorage; it was never responsible for the DOM itself, and every call site (crash-
@@ -9034,7 +9325,7 @@ async function checkRestoreDisplacement() {
   if (!window.__profilesEnabled) return { proceed: true };   // R1 flag off — guard is inert
   let server;
   try {
-    const res = await fetch('/api/tracking/profile');
+    const res = await fetch('/api/tracking/profile', { cache: 'no-store' });
     if (!res.ok) throw new Error('bad status ' + res.status);
     server = await res.json();
     noteProfilePromotions(server);          // BUG-0101
@@ -9177,8 +9468,9 @@ function showPreMigrationDialog() {
 // server sections) or 'client-only' for a member (no server data of their own to include yet).
 // Only ever called after the user explicitly clicks "Download a backup file first" — see the
 // dialog above.
-async function downloadPreMigrationSnapshotFile(scopeId) {
-  const isOwner = window.__role !== 'member';
+async function downloadPreMigrationSnapshotFile(scopeId, leaving) {
+  const isOwner = !leaving && window.__role !== 'member';
+  const clientKeys = collectBackupClientKeys();
   let serverSection = null;
   if (isOwner) {
     try {
@@ -9186,10 +9478,10 @@ async function downloadPreMigrationSnapshotFile(scopeId) {
       if (res.ok) serverSection = await res.json();
     } catch (e) {}
   }
-  if (WhatIf.active || WhatIf.suppress) return false;   // re-check across the await above (GUARD-0)
+  if (!leaving && (WhatIf.active || WhatIf.suppress)) return false;   // re-check across the await above (GUARD-0)
   const kind = (isOwner && serverSection) ? 'full' : 'client-only';
-  const envelope = buildBackupEnvelope(kind, collectBackupClientKeys(), serverSection);
-  const filename = 'fps-pre-migration-' + scopeId + '-' + Date.now() + '.json';
+  const envelope = buildBackupEnvelope(kind, clientKeys, serverSection);
+  const filename = 'fps-pre-migration-' + (scopeId ? scopeId + '-' : '') + Date.now() + '.json';
   try {
     const blob = new Blob([JSON.stringify(envelope, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -9220,6 +9512,7 @@ async function runPreMigrationSnapshotImpl(scopeId) {
   if (window.__role === 'member') { setProfileMeta({ snapshotDone: true }); return true; }
   const choice = await showPreMigrationDialog();
   if (WhatIf.active || WhatIf.suppress) return false;   // re-check across the (arbitrarily long) await
+  if (!(await pageIsStillMine())) return false;
   if (choice === 'cancel') { showProfileMigrationDeclinedBanner(); return false; }
   if (choice === 'download') {
     const downloaded = await downloadPreMigrationSnapshotFile(scopeId);
@@ -9230,6 +9523,7 @@ async function runPreMigrationSnapshotImpl(scopeId) {
                                      // SAY SO: this path stops the device syncing exactly as a
                                      // cancel does, and used to be just as quiet about it.
   }
+  if (!mayWritePlan()) return false;
   setProfileMeta({ snapshotDone: true });
   hideProfileMigrationDeclinedBanner();   // the offer was accepted; sync is starting
   return true;
@@ -9287,12 +9581,12 @@ window.__profileSyncEngineSettled = false;
 async function runProfileSyncEngineImpl() {
   if (WhatIf.active || WhatIf.suppress) { __wiAbortSync(); return; }
   window.__profileMigrationPending = false;
-  const scopeId = window.__scopeId;
+  let scopeId = window.__scopeId;
   if (scopeId == null) return;   // identity not resolved yet — shouldn't happen post-__roleReady
 
   let server;
   try {
-    const res = await fetch('/api/tracking/profile');
+    const res = await fetch('/api/tracking/profile', { cache: 'no-store' });
     // Unknown server state (non-OK or unreachable): an UNDECIDED engine must not count as
     // settled — keep __profileMigrationPending set so profileFlushExecutor stays deferred
     // and a first-migration flush can never fire without the §5 snapshots having run.
@@ -9301,6 +9595,9 @@ async function runProfileSyncEngineImpl() {
     server = await res.json();
   } catch (e) { window.__profileMigrationPending = true; return; }
   if (WhatIf.active || WhatIf.suppress) { __wiAbortSync(); return; }
+  if (!planAnswerIsForThisPage(server)) return;
+  if (!mayWritePlan()) { window.__profileMigrationPending = true; return; }
+  scopeId = window.__scopeId;
 
   let meta = getProfileMeta();
 
@@ -9386,8 +9683,10 @@ async function runProfileSyncEngineImpl() {
     // same reasoning the `hydrating` branch above already uses.
     const missingDirty = localMissingServerKeys(server);
     if (missingDirty.length) {
-      if (await doHydrate(server, scopeId, true)) await repaintAfterHydrate();
-      try { showToast('Restored your plan from your account — this device was missing part of it.'); } catch (e) {}
+      if (await doHydrate(server, scopeId, true)) {
+        await repaintAfterHydrate();
+        try { showToast('Restored your plan from your account — this device was missing part of it.'); } catch (e) {}
+      }
       return;
     }
     // D1/D2/D3 — dirty always flushes; never hydrate over dirty local. Version only shapes the note.
@@ -9405,8 +9704,10 @@ async function runProfileSyncEngineImpl() {
   // actually bites.
   const missingClean = localMissingServerKeys(server);
   if (missingClean.length) {
-    if (await doHydrate(server, scopeId)) await repaintAfterHydrate();
-    try { showToast('Restored your plan from your account — this device was missing part of it.'); } catch (e) {}
+    if (await doHydrate(server, scopeId)) {
+      await repaintAfterHydrate();
+      try { showToast('Restored your plan from your account — this device was missing part of it.'); } catch (e) {}
+    }
     return;
   }
   if (L === S) return;                                  // S1 — NO-OP, in sync
@@ -9520,93 +9821,55 @@ function identityChanged(prevRole, prevScopeId, ident) {
   return !!ident && (ident.role !== prevRole || ident.scopeId !== prevScopeId);
 }
 
-// Pure decision for item 2 (2026-07-27 review, SHOULD-FIX): "is there a dirty un-flushed edit
-// under the identity we're about to abandon?" — factored out of foregroundResyncAction below for
-// the SAME reason identityChanged() above was: it's the one piece of that fix with no fetch/DOM/
-// Blob-download involved, so it's the seam that's actually unit-testable without a CDP browser
-// (the snapshot-download + conflict-note SIDE EFFECTS this gates are exercised end-to-end by the
-// S1.2 CDP repro instead — see scenario_S2_exit_clean/S4_foreground there for the closest analogs,
-// though neither currently seeds a dirty edit at the moment of the identity swap).
-function shouldSnapshotDirtyEditOnIdentityChange(changed, priorMeta) {
-  return !!(changed && priorMeta && priorMeta.dirty === true);
-}
-
 let __foregroundResyncInFlight = false;   // single-flight: never overlap two in-progress re-checks
+let __foregroundResyncAgain = false;
+let __personChecks = 0;
+let __personCheckRetry = null;
 let __foregroundResyncTimer = null;
 const FOREGROUND_RESYNC_DEBOUNCE_MS = 2000;
 
-// `force`: skip the identity-unchanged short-circuit and re-run the engine regardless — used by
-// Fix C (reArmProfileSyncIfSkipped) when a boot hydrate/flush decision was skipped for What-If,
-// which needs a retry even when identity itself turns out to be unchanged.
+/** Run when the page comes back into view, and whenever something suggests the sign-in moved. The
+ *  sign-in is checked first and whatever else is going on, so that a change of person is seen while
+ *  the engine is still waiting for its first answer. A check that fails decides nothing, and neither
+ *  does one made while the page is still waiting to learn whose it is: the start decides that. One
+ *  that is slow still counts for up to a minute: giving up on it would let the next edit upload over
+ *  a newer plan. After that the request is cancelled. While the last check has brought no answer and
+ *  none is under way, the sign-in is asked again: at once after a cancelled check, so a server that
+ *  does not answer is asked once a minute, and after PERSON_RETRY_MS after a refused one. A covered
+ *  page, which has retries of its own, and a hidden one, which is checked when it is back in view,
+ *  drop that retry. `force` is kept for the callers that re-arm a skipped decision. */
 async function foregroundResyncAction(force) {
-  if (WhatIf.active || WhatIf.suppress) return;   // in-mode devices re-arm via Fix C on exit instead
+  if (window.__personHeld) { await openPersonPlan(); return; }
   if (!window.__profilesEnabled) return;          // R1 gate (DEC-035), same posture as the flush executor
+  let ident;
+  const limit = upToAMinute();
+  clearTimeout(__personCheckRetry);
+  __personChecks++;
+  try { ident = await resolveIdentity(limit); } finally { __personChecks--; }
+  if (ident == null && !__personChecks) {
+    __personCheckRetry = setTimeout(() => {
+      if (!window.__personHeld && document.visibilityState === 'visible') foregroundResyncAction(force);
+    }, limit.aborted ? 0 : PERSON_RETRY_MS);
+  }
+  if (ident == null || window.__personHeld || window.__pageScope == null) return;
+  if (personChangedFrom(ident)) { await switchPerson(ident); return; }
+  confirmPerson(ident);
+  try { sessionStorage.removeItem(PERSON_RELOADS_KEY); } catch (e) {}
   if (!window.__profileSyncEngineSettled) return; // boot's own run hasn't finished yet — don't race it
-  if (__foregroundResyncInFlight) return;
+  if (WhatIf.active || WhatIf.suppress) return;   // in-mode devices re-arm via Fix C on exit instead
+  if (__foregroundResyncInFlight) { __foregroundResyncAgain = true; return; }
   __foregroundResyncInFlight = true;
   try {
-    const ident = await resolveIdentity();
-    if (WhatIf.active || WhatIf.suppress) return;   // re-check across the await (GUARD-0 convention)
-    // BLOCKER FIX (2026-07-27 review): resolveIdentity() returns `null` for every failure case —
-    // treat that as NO DECISION, never as "resolved to owner". Change nothing (window.__role/
-    // __scopeId stay exactly as they were) and don't run the engine, `force` or not: a transient
-    // whoami blip must never masquerade as an identity change (see resolveIdentity()'s own
-    // BLOCKER FIX note for the concrete data-loss scenario this closes). This is the call site
-    // that makes identityChanged(..., null) => false a live guard rather than dead code — every
-    // other caller of identityChanged only ever sees a real (non-null) ident because of this bail.
-    if (ident == null) return;
-    const changed = identityChanged(window.__role, window.__scopeId, ident);
     // 2026-10-23: no early return when identity is unchanged. A device left open (the HA companion webview)
     // never pulled what another device saved, and its next edit then PUT its whole old blob over the
     // server's copy -- that is how card groups vanished. The engine is a no-op when the device is already
     // in sync (§4 S1), pulls when it is behind and clean, and flushes when it is dirty, so running it on
-    // every foreground is the cheap fix. `force` is kept for callers that pass it.
-    // SHOULD-FIX (2026-07-27 review, item 2): a REAL identity change with a dirty local edit is
-    // dangerous in a way `force`-only re-arms (Fix C, unchanged identity) are not — the §4.0
-    // scopeId-mismatch guard collapses ANY scope change to derived state 'empty' regardless of
-    // meta.dirty, which routes straight to H1 HYDRATE-REPLACE with NO client snapshot (H1 assumes
-    // "nothing local to lose", which is false here: there's a genuine un-flushed edit under the
-    // OLD identity about to be silently replaced). Snapshot it BEFORE swapping identity, using the
-    // minimal primitive runPreMigrationSnapshot() itself wraps (downloadPreMigrationSnapshotFile)
-    // rather than the full confirm/cancel dialog (showPreMigrationDialog/runPreMigrationSnapshot)
-    // — a blocking "pre-migration" prompt firing out of a background foreground-resync the user
-    // never consciously triggered would be confusing UX, and Cancel would abort the WHOLE sync
-    // (wrong here: the new identity is correct and the hydrate should proceed — only the old
-    // identity's dirty edit needs protecting). Uses window.__role/window.__scopeId as they are
-    // RIGHT NOW (still the OLD identity — the swap happens after this block), so the envelope
-    // reflects the identity whose data is actually at risk.
-    let dirtyEditWasAtRisk = false;
-    if (changed) {
-      const priorScopeId = window.__scopeId;
-      const priorMeta = getProfileMeta();
-      dirtyEditWasAtRisk = shouldSnapshotDirtyEditOnIdentityChange(changed, priorMeta);
-      if (dirtyEditWasAtRisk) {
-        try { await downloadPreMigrationSnapshotFile(priorScopeId); } catch (e) {}
-        if (WhatIf.active || WhatIf.suppress) return;   // re-check across that await too
-      }
-      window.__role = ident.role;
-      window.__scopeId = ident.scopeId;
-      // Refresh owner-gated UI visibility (applyMemberGating only ever REMOVES owner-only
-      // controls — see its own docstring — so this covers the realistic "stale device catches up
-      // to a demotion/link" direction; a rare member->owner promotion mid-session still needs a
-      // reload to bring removed controls back, same limitation the function already had).
-      if (typeof applyMemberGating === 'function') applyMemberGating();
-    }
-    // Re-run the exact engine boot uses. The settled flag stays true across this call (its own
-    // normal-return semantics — see runProfileSyncEngine's comment above) so profileFlushExecutor
-    // is never re-gated mid-session; re-running is safe because the §4 decision table is
-    // idempotent for present-clean L===S (S1: NO-OP), and dirty local correctly flushes (D1-3)
-    // regardless of how many times the engine re-evaluates. A hydrate that occurs during this
-    // re-run repaints itself via Fix A's repaintAfterHydrate() call sites inside the impl — no
-    // separate repaint call is needed here.
-    try { await runProfileSyncEngine(); } catch (e) {}
-    // Item 2 cont'd: let the user know a sync happened and their prior edit was preserved as a
-    // downloaded safety copy rather than silently discarded — same non-blocking affordance §4/§7
-    // already use for the two-device conflict case (closest existing message: "another
-    // device/lineage had different data, kept as a recoverable previous version").
-    if (dirtyEditWasAtRisk) showProfileConflictNote('two-device');
+    // every foreground is the cheap fix.
+    await runProfileSyncEngine();
+  } catch (e) {
   } finally {
     __foregroundResyncInFlight = false;
+    if (__foregroundResyncAgain) { __foregroundResyncAgain = false; scheduleForegroundResync(); }
   }
 }
 
@@ -9644,6 +9907,376 @@ function reArmProfileSyncIfSkipped() {
     foregroundResyncAction(true);
   }
 }
+
+/** ME-75, the household member changes on an open or shared browser. Nothing of the previous person
+ *  may be shown, stored or uploaded as the next one's. The page is covered, the next person's plan
+ *  replaces the stored one, and the page is reloaded: a reload is the only thing that also clears
+ *  figures already worked out and text still sitting in "add" forms. Nothing is ever repainted in
+ *  place for another person. The switch record carries the notice across that reload. */
+const PERSON_SWITCH_KEY = 'itc.profile.switch';
+const PERSON_RELOADS_KEY = 'itc.profile.reloads';
+const PERSON_RELOAD_LIMIT = 3;
+const PERSON_RELOAD_SPAN_MS = 60000;
+const PERSON_WAIT_MS = 10000;
+const PERSON_CEILING_MS = 60000;
+const PERSON_ASK_AGAIN_MS = [10000, 30000];
+const PERSON_RECHECK_AFTER_MS = 2000;
+const PERSON_PLAN_AFTER_MS = 4000;
+const PERSON_STILL_AFTER_MS = 10000;
+const PERSON_SOON_MS = [3000, 6000, 10000, 15000, 22000];
+const PERSON_RETRY_MS = 30000;
+const PERSON_SAY_AFTER_MS = 1000;
+let __personSwitch = null;
+let __personOpening = false;
+let __personAttempt = 0;
+
+function within(ms, work) {
+  let timer;
+  const late = new Promise(done => { timer = setTimeout(done, ms, null); });
+  return Promise.race([work, late]).finally(() => clearTimeout(timer));
+}
+
+/** A sign-in check that gives up: null when it fails or has no answer in time. */
+function signIn() { return within(PERSON_WAIT_MS, resolveIdentity()); }
+
+async function fetchPlan() {
+  try { const res = await fetch('/api/tracking/profile', { cache: 'no-store', signal: upToAMinute() }); return res.ok ? await res.json() : null; } catch (e) { return null; }
+}
+
+/** The person a plan answer names; null when it names nobody. It carries no sign-in name, so a name
+ *  already known is kept. */
+function personOfPlan(server) {
+  if (!server || !server.scopeId) return null;
+  return { role: server.scopeId === '__owner__' ? 'owner' : 'member', scopeId: server.scopeId,
+    account: server.accountId, name: window.__identityName };
+}
+
+/** Who is signed in, as the first answer that names somebody says it. `check` is the first sign-in
+ *  check, already under way. A lost answer never comes, so while that check has none a fresh one is
+ *  sent at each of PERSON_ASK_AGAIN_MS. The plan answer is asked for too, once a check has failed or
+ *  none has answered for a few seconds, unless `signInOnly`. A slow answer is waited for: only every
+ *  request failing, or the ceiling, resolves null. `signedIn` says that a check named the person. */
+function whoIsThere(check, { signInOnly = false } = {}) {
+  return new Promise(done => {
+    let waiting = 0, planWanted = !signInOnly, decided = false;
+    const decide = found => {
+      if (decided) return;
+      decided = true;
+      timers.forEach(clearTimeout);
+      done(found);
+    };
+    const heard = (person, signedIn) => {
+      waiting--;
+      if (person) decide({ person, signedIn });
+      else if (!waiting) decide(null);
+    };
+    const askPlan = () => {
+      if (!planWanted || decided) return;
+      planWanted = false;
+      waiting++;
+      fetchPlan().then(server => {
+        const person = personOfPlan(server);
+        if (person && !decided) noteProfilePromotions(server);
+        heard(person, false);
+      });
+    };
+    const hearCheck = sent => {
+      waiting++;
+      sent.then(person => {
+        if (!person) askPlan();
+        heard(person, true);
+      });
+    };
+    const again = PERSON_ASK_AGAIN_MS.map(ms => setTimeout(() => hearCheck(resolveIdentity()), ms));
+    const timers = again.concat(setTimeout(askPlan, PERSON_PLAN_AFTER_MS),
+      setTimeout(decide, PERSON_CEILING_MS, null));
+    hearCheck(check);
+    check.then(() => again.forEach(clearTimeout));
+  });
+}
+
+/** True when this page may not go on as it is for `ident`: it shows somebody else, or the stored plan
+ *  is not theirs. A page still waiting for its person has nobody to change from. */
+function personChangedFrom(ident) {
+  return window.__pageScope != null
+    && (window.__pageScope !== ident.scopeId || storedPlanIsAnothers(ident.scopeId));
+}
+
+/** The held banner: calm while the plan can still open, in the warning look with Try again once
+ *  opening has failed. `still` words a wait that has lasted. */
+function showPersonHeld(failed, still) {
+  const banner = $('profile_person_held_banner'); if (!banner) return;
+  const name = window.__identityName;
+  const label = banner.querySelector('.wi-banner-label');
+  const whose = name ? name + '’s plan' : 'your plan';
+  const text = failed
+    ? (name ? name + '’s plan' : 'Your plan') + ' could not be opened. Nothing is shown or saved on this page'
+      + ' until it opens, so that two people’s figures do not mix. The page keeps trying by itself.'
+    : still
+      ? 'Still opening ' + whose + '. The server has not answered yet. The page opens by itself when it does.'
+      : 'Opening ' + whose + '…';
+  if (!failed && document.activeElement === $('profile_person_retry_btn')) label.focus();
+  banner.classList.toggle('profile-displacement-banner', !!failed);
+  banner.hidden = false;
+  if (label.textContent !== text) label.textContent = text;
+  if (__personSwitch && __personSwitch.refocus) { __personSwitch.refocus = false; label.focus(); }
+}
+
+/** Says with `show` that the held page is opening, `after` ms from now or at once, and that it still is
+ *  once the wait has lasted. The function returned ends both, and returns a promise that resolves once
+ *  the opening words have been up long enough to be read, or null when they never showed. */
+function sayOpening(after, show) {
+  let readable = null;
+  const say = () => {
+    show();
+    readable = new Promise(done => setTimeout(done, PERSON_SAY_AFTER_MS));
+  };
+  const soon = after ? setTimeout(say, after) : null;
+  const still = setTimeout(showPersonHeld, PERSON_STILL_AFTER_MS, false, true);
+  if (!after) say();
+  return () => { clearTimeout(soon); clearTimeout(still); return readable; };
+}
+
+/** The covered page's opening words, while a load is still waiting to learn whose it is. Unlike
+ *  holdPage() this can be taken back, because nothing on the page is wired or may be stored yet. */
+function coverWhileOpening() {
+  document.body.classList.add('person-held');
+  showPersonHeld(false);
+}
+
+function uncoverOpenedPage() {
+  document.body.classList.remove('person-held');
+  const banner = $('profile_person_held_banner'); if (banner) banner.hidden = true;
+  takeInput();
+}
+
+/** Lets the page take clicks and keys. The markup of everything the cover hides is inert, so that
+ *  nothing can be used before somebody is named, not even while the page is still loading. */
+function takeInput() {
+  document.querySelectorAll('body > [inert], header > [inert]').forEach(el => el.removeAttribute('inert'));
+}
+
+/** Covers the page and stops everything on it from writing, until the reload. It tries to open the
+ *  plan again at short intervals first, then every PERSON_RETRY_MS. */
+function holdPage() {
+  window.__personHeld = true;
+  const field = document.activeElement;
+  __personSwitch.refocus = !!field && field !== document.body;
+  if (__personSwitch.refocus) field.blur();
+  if (typeof window.wiStepAside === 'function') window.wiStepAside();
+  document.body.classList.add('person-held');
+  const tryAgain = () => { if (document.visibilityState === 'visible') openPersonPlan(); };
+  PERSON_SOON_MS.forEach(ms => setTimeout(tryAgain, ms));
+  setInterval(tryAgain, PERSON_RETRY_MS);
+}
+
+/** Takes the page from the person it was showing to `ident`. An edit that never reached the server
+ *  is kept as a downloaded safety copy, and nothing more. */
+async function switchPerson(ident, arrived) {
+  if (__personSwitch) return;
+  const meta = getProfileMeta();
+  const labelled = storedPlanOwner();
+  const stored = labelled || window.__pageScope || null;
+  __personSwitch = { from: window.__pageScope || labelled, unsent: false, copied: false,
+    reloaded: !!arrived && arrived.for === ident.scopeId };
+  holdPage();
+  const neverSent = (!meta || meta.lastSyncedAt == null) && localStorage.getItem(STORAGE_KEY) != null;
+  if (stored && stored !== ident.scopeId
+      && ((meta && (meta.dirty === true || meta.needsFirstUpload)) || neverSent)) {
+    __personSwitch.unsent = true;
+    try { __personSwitch.copied = await downloadPreMigrationSnapshotFile(stored, true); } catch (e) {}
+  }
+  adoptIdentity(ident);
+  await openPersonPlan();
+}
+
+/** Covers a page whose stored plan another window replaced while it was loading, and reloads it under
+ *  the same limit as a change of person: what it read before that must not stay. The reload announces
+ *  nothing, because the label it loaded with does not say who was there before. */
+function reopenRelabelledPlan() {
+  if (__personSwitch) return;
+  __personSwitch = { from: PROFILE_LABEL_AT_LOAD, unsent: false, copied: false, reloaded: false, relabelled: true };
+  holdPage();
+  openPersonPlan();
+}
+
+/** Covers a page that does not know whose it is, once the sign-in check and the plan request have both
+ *  gone unanswered, and reloads it when either names the person. Nothing stored is touched here: the
+ *  reloaded page decides what to do with it. */
+function holdUnnamedPage() {
+  if (__personSwitch) return;
+  __personSwitch = { unnamed: true, failed: true, reloaded: false };
+  holdPage();
+  showPersonHeld(true);
+  openPersonPlan();
+}
+
+/** One attempt to open the held page's plan; a failure leaves the page held and says so. Only the
+ *  first attempt and Try again say that they are trying: the page's own retries stay silent, and add
+ *  nothing while an attempt is under way. Try again starts a new one, and an attempt it overtakes
+ *  starts no write and says nothing more. */
+async function openPersonPlan(asked) {
+  if (!__personSwitch || (__personOpening && !asked)) return;
+  const attempt = ++__personAttempt;
+  const current = () => attempt === __personAttempt;
+  __personOpening = true;
+  __personSwitch.asked = !!asked;
+  const atOnce = asked || !$('profile_person_held_banner').hidden;
+  const end = asked || !__personSwitch.failed
+    ? sayOpening(atOnce ? 0 : PERSON_SAY_AFTER_MS, () => showPersonHeld(false)) : null;
+  let opened = false;
+  try { opened = await openPlanNow(current); } catch (e) {}
+  const readable = end && end();
+  if (opened || !current()) return;
+  await readable;
+  if (!current()) return;
+  __personOpening = false;
+  __personSwitch.failed = true;
+  showPersonHeld(true);
+}
+
+/** The plan answer names the person it is for, so one for anybody but the person just checked starts
+ *  over, and so does one that arrives after another window has changed whose plan is stored. A stored
+ *  plan makes way for another person's only when a sign-in check and the plan answer agree, so a page
+ *  covered for a change of person never opens on the plan answer alone. A page that never learned its
+ *  person only finds out who it is, by either request, and reloads. A slow answer is waited for up to
+ *  the ceiling; `current` turns false once a later attempt has taken over. */
+async function openPlanNow(current) {
+  if (__personSwitch.unnamed) {
+    const found = await whoIsThere(resolveIdentity());
+    return !!found && reloadForPerson(found.person.scopeId, false);
+  }
+  for (let turn = 0; turn < 3; turn++) {
+    const found = await whoIsThere(resolveIdentity(), { signInOnly: true });
+    const who = found && found.person;
+    if (!who || !current()) return false;
+    adoptIdentity(who);
+    const label = storedPlanOwner();
+    const switched = who.scopeId !== __personSwitch.from;
+    if (!storedPlanIsAnothers(who.scopeId) && (label === who.scopeId || (!label && !switched))) {
+      return reloadForPerson(who.scopeId, switched);
+    }
+    const server = await within(PERSON_CEILING_MS, fetchPlan());
+    if (!server || !current()) return false;
+    if ((server.scopeId && server.scopeId !== who.scopeId) || storedPlanOwner() !== label) continue;
+    noteProfilePromotions(server);
+    if (label && promotedFrom(label)) {
+      setProfileMeta({ scopeId: who.scopeId, stateVersion: 0 });
+      return reloadForPerson(who.scopeId, false);
+    }
+    wiSortByPerson(recordNames(who), label || __personSwitch.from);
+    if (!(await writePlanOf(who.scopeId, server))) return false;
+    return reloadForPerson(who.scopeId, true);
+  }
+  return false;
+}
+
+/** Replaces the stored plan with `scopeId`'s own, or with nothing, and checks that it stuck. What
+ *  their plan does not mention is left out, so the reloaded page starts it from the defaults. */
+async function writePlanOf(scopeId, server) {
+  const keys = (server.hasState && server.blob && server.blob.keys) || {};
+  if (server.hasState) {
+    if (!(await doHydrate(server, scopeId, true))) return false;
+  } else {
+    if (!labelForReplacement(scopeId, {})) return false;
+    writeBackupClientKeys(null);
+    localStorage.setItem(PROFILE_META_KEY, JSON.stringify({ version: 1, scopeId: scopeId, dirty: false,
+      stateVersion: 0, lastSyncedAt: null, snapshotDone: true, hydrating: null, editSeq: 0 }));
+  }
+  const meta = getProfileMeta();
+  const stored = collectBackupClientKeys();
+  return !!meta && meta.scopeId === scopeId
+    && BACKUP_CLIENT_KEYS.every(k => JSON.stringify(stored[k]) === JSON.stringify(keys[k]));
+}
+
+function recentPersonReloads() {
+  try {
+    const all = JSON.parse(sessionStorage.getItem(PERSON_RELOADS_KEY) || '[]');
+    return all.filter(at => Date.now() - at < PERSON_RELOAD_SPAN_MS);
+  } catch (e) { return []; }
+}
+
+/** Reloads into the opened plan. Unasked, the first try on a page already reloaded for this person
+ *  does not reload again, and there are no more than a few reloads a minute while the sign-in keeps
+ *  changing under it. A page that never learned its person leaves no switch record: it has switched
+ *  nothing, and the next page would take the record for a reload already tried. */
+function reloadForPerson(scopeId, switched) {
+  if (__personSwitch.reloading) return true;
+  const recent = recentPersonReloads();
+  if (!__personSwitch.asked && (__personSwitch.reloaded || recent.length >= PERSON_RELOAD_LIMIT)) {
+    __personSwitch.reloaded = false;
+    return false;
+  }
+  try {
+    sessionStorage.setItem(PERSON_RELOADS_KEY, JSON.stringify(recent.concat(Date.now())));
+    if (!__personSwitch.unnamed) {
+      sessionStorage.setItem(PERSON_SWITCH_KEY, JSON.stringify({ for: scopeId,
+        switched: switched && !__personSwitch.relabelled,
+        unsent: __personSwitch.unsent, copied: __personSwitch.copied }));
+    }
+  } catch (e) {}
+  __personSwitch.reloading = true;
+  location.replace(location.pathname + location.search);
+  return true;
+}
+
+function takeSwitchRecord() {
+  try {
+    const record = JSON.parse(sessionStorage.getItem(PERSON_SWITCH_KEY));
+    sessionStorage.removeItem(PERSON_SWITCH_KEY);
+    return record;
+  } catch (e) { return null; }
+}
+
+function announcePerson(record) {
+  if (!record || !record.switched || record.for !== window.__scopeId) return;
+  const name = window.__identityName;
+  const switched = 'Switched to ' + (name ? name + '’s' : 'your') + ' account.';
+  if (!record.unsent) { showToast(switched, 7000); return; }
+  const banner = $('profile_person_unsent_banner'); if (!banner) return;
+  banner.hidden = false;
+  banner.querySelector('.wi-banner-label').textContent = switched
+    + ' The last change made in the previous account may not have been saved there.'
+    + (record.copied ? ' Look for a copy in this device’s downloads, in a file whose name starts with “fps”.' : '');
+  window.scrollTo(0, 0);
+}
+
+function wirePersonNotices() {
+  const retry = $('profile_person_retry_btn');
+  if (retry) retry.onclick = () => openPersonPlan(true);
+  const dismiss = $('profile_person_unsent_dismiss_btn');
+  if (dismiss) dismiss.onclick = () => { $('profile_person_unsent_banner').hidden = true; };
+}
+
+/** Asked before a request that changes data, and before wiping the plan here: is this still the
+ *  person the page shows? A page left open can be reached by the next one before it notices the change,
+ *  so the sign-in is checked and then mayWritePlan() is asked again. A check that cannot be made stops
+ *  only what would reach a plan on record as someone else's. */
+async function pageIsStillMine() {
+  if (window.__personHeld) return false;
+  if (window.__profilesEnabled === false) return true;
+  const who = await signIn();
+  if (window.__personHeld) return false;
+  if (who && personChangedFrom(who)) { switchPerson(who); return false; }
+  return mayWritePlan();
+}
+
+/** Whether a plan answer may be loaded into this page. The answer names the person it is for, so no
+ *  second sign-in check is needed and nothing waits between deciding and loading. A refused answer
+ *  leaves the decision open, so that nothing is flushed over the plan that was not applied. */
+function planAnswerIsForThisPage(server) {
+  const scopeId = server.scopeId;
+  if (!window.__personHeld) {
+    if (!scopeId || window.__pageScope === scopeId) return true;
+    scheduleForegroundResync();
+  }
+  window.__profileMigrationPending = true;
+  return false;
+}
+window.addEventListener('online', () => { if (window.__personHeld) openPersonPlan(); });
+window.addEventListener('storage', e => {
+  if (e.key === PROFILE_META_KEY && !window.__personHeld && !planIsMine()) scheduleForegroundResync();
+});
 
 // ---- Test/debug surface (mirrors the WhatIf.* / IR-8 convention above) ----
 window.__profileSync = {
@@ -9699,7 +10332,7 @@ Object.defineProperty(window, '__profileSyncQuiescent', {
   get: function () {
     return window.__profileSyncEngineSettled === true &&
       !__profileFlushTimer && !__profileFlushInFlight && !__foregroundResyncTimer &&
-      !__foregroundResyncInFlight && !__profileSyncEngineInFlight;
+      !__foregroundResyncInFlight && !__profileSyncEngineInFlight && !__personOpening && !__personChecks;
   },
 });
 
@@ -9775,6 +10408,7 @@ async function doBackup(kind) {
       degraded = true;
     }
   }
+  if (!mayWritePlan()) return;
   const clientKeys = (kind === 'full' || kind === 'client-only') ? collectBackupClientKeys() : {};
   const envelope = buildBackupEnvelope(kind, clientKeys, serverSection);
   const blob = new Blob([JSON.stringify(envelope, null, 2)], { type: 'application/json' });
@@ -9878,7 +10512,12 @@ function importFpsFinish(scope, sections, summary) {
   showToast('Restored ' + parts.join(' + ') + (hasServer && summary && summary.safetyCopy ? ' · safety copy made' : ''));
   // S1.2 reload-door (Mechanism 2, docs/s1_2-migration-design.md §6.1) — see reset()'s comment for
   // the full rationale. Must run BEFORE the setTimeout below actually fires the reload.
-  try { localStorage.removeItem(PROFILE_META_KEY); } catch (e) {}
+  keepOwnerForFirstUpload();
+  if (window.__personHeld) {
+    try { sessionStorage.removeItem(PERSON_SWITCH_KEY); } catch (e) {}
+    location.reload();
+    return;
+  }
   // Brief delay so the toast is actually visible before the reload wipes the DOM.
   setTimeout(() => location.reload(), 900);
 }
@@ -9902,6 +10541,7 @@ async function importFpsEnvelope(env) {
     : 'your settings & plan';
   const safetyLine = hasServer ? ' A safety copy of your actuals is made first.' : '';
   if (!confirm('This will replace ' + what + ' with this backup.' + safetyLine + ' Continue?')) return;
+  if (!(await pageIsStillMine())) return;
   if (!hasServer) { importFpsFinish(scope, sections, null); return; }
   // Server-first: the destructive server write must land before anything client-side changes,
   // so a failed/aborted restore never leaves the two domains half-swapped.
@@ -9925,6 +10565,7 @@ async function importFpsEnvelope(env) {
 async function importLegacyServerBackup(rawText, data) {
   const dateLabel = (data.exportedAt || '').slice(0, 10) || 'this backup';
   if (!confirm('This REPLACES your current tracked (actuals) data with the backup from ' + dateLabel + '. A safety copy is made first. Continue?')) return;
+  if (!(await pageIsStillMine())) return;
   if (window.acWriteGuard && window.acWriteGuard()) return;
   let res;
   try {
@@ -9948,14 +10589,14 @@ async function importLegacyClientBackup(data) {
   // Restore-displacement guard — this door has no pre-existing confirm() of its own, so this
   // is the only gate before its writes below. Must run BEFORE anything writes/reloads.
   const guard = await checkRestoreDisplacement();
-  if (!guard.proceed) return;
+  if (!guard.proceed || !(await pageIsStillMine())) return;
   const ui = data.ui || data.inputs || data;
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(ui)); } catch (e) {}
   if (data.tabs) { try { localStorage.setItem(TABS_KEY, JSON.stringify(data.tabs)); } catch (e) {} }
   if (data.budget) { try { localStorage.setItem('budgetBuilder_v1', JSON.stringify(data.budget)); } catch (e) {} }
   // S1.2 reload-door (Mechanism 2, docs/s1_2-migration-design.md §6.1) — see reset()'s comment for
   // the full rationale. Must run BEFORE location.reload() below actually fires.
-  try { localStorage.removeItem(PROFILE_META_KEY); } catch (e) {}
+  keepOwnerForFirstUpload();
   // Reload so every tab — including the budget builder, which inits at page load —
   // restores cleanly from storage. (Older exports without tabs/budget still load the Tax tab.)
   location.reload();
@@ -10004,9 +10645,37 @@ function importJSON(file) {
 
 // ---------- Wire-up ----------
 document.addEventListener('DOMContentLoaded', async () => {
+  // R1 (0.3.0): profiles are ON BY DEFAULT — the deliberate release-step flag flip
+  // (DEC-035 rollback posture fulfilled). ?profiles=0 is the per-session opt-out
+  // (rollback lever without a rebuild); ?profiles=1 stays honored for old bookmarks.
+  window.__profilesEnabled = new URLSearchParams(location.search).get('profiles') !== '0';
+  if (!window.__profilesEnabled) takeInput();
+  wirePersonNotices();
+  { const x = $('btnDisclaimerX'); if (x) x.onclick = () => { setDisclaimerDismissed(true); applyDisclaimerVisibility(); }; }
+
   // Resolve household role before any header wiring below runs (see the boot-time IIFE up
   // top) — applyMemberGating() reads window.__role once this settles.
-  await __roleReady;
+  const end = window.__profilesEnabled ? sayOpening(PERSON_SAY_AFTER_MS, coverWhileOpening) : null;
+  const found = window.__profilesEnabled ? await whoIsThere(__roleReady)
+    : { person: await within(PERSON_WAIT_MS, __roleReady), signedIn: true };
+  const person = found && found.person;
+  __startHasNamed = !!person;
+  await (end && end());
+
+  const signedIn = found && found.signedIn ? person : null;
+  const arrived = person ? takeSwitchRecord() : null;
+  const planIsAnothers = () => !!person && storedPlanIsAnothers(person.scopeId) && !promotedFrom(storedPlanOwner());
+  const another = planIsAnothers();
+  if (window.__profilesEnabled && (!person || another || planRelabelledSinceLoad())) {
+    if (another) switchPerson(person, arrived);
+    else if (person) reopenRelabelledPlan();
+    else holdUnnamedPage();
+    return;
+  }
+  uncoverOpenedPage();
+  if (person) nameThisPage(person);
+  if (signedIn && window.__profilesEnabled) wiSortByPerson(recordNames(signedIn), null);
+  startPageWiring();
 
   // Initial brackets: try backend, fall back to baked-in defaults.
   try {
@@ -10046,6 +10715,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   captureShippedTax();
   SHIPPED_TAX_LIVE = SHIPPED_TAX;   // what a What-If returns to when it leaves another tax year
 
+  if (window.__profilesEnabled && (window.__personHeld || planIsAnothers())) { switchPerson(person); return; }
   // Restore local UI state if present. Boot always resolves live (What-If Mode never
   // auto-enters — DEC-018 M2); load()/persist() are no-ops-to-real-storage-only at this
   // point since WhatIf.active is still false, so this is byte-identical to a plain
@@ -10301,19 +10971,18 @@ document.addEventListener('DOMContentLoaded', async () => {
       const a = e.target.closest('[data-tix]'); if (!a) return;
       e.preventDefault(); tabIndexGo(a.dataset.tix);
     }); }
-  { const x = $('btnDisclaimerX'); if (x) x.onclick = () => { setDisclaimerDismissed(true); applyDisclaimerVisibility(); }; }
   // Demo-example notice. Not persisted as dismissed: it is shown only when there is no saved
   // state at all, so the first save retires it permanently on its own.
   { const c = $('btnDemoClear'); if (c) c.onclick = () => clearDemoValues(); }
   { const d = $('btnDemoX'); if (d) d.onclick = () => hideDemoBanner(); }
   { const t = $('btnDisclaimerToggle'); if (t) t.onclick = () => { setDisclaimerDismissed(!isDisclaimerDismissed()); applyDisclaimerVisibility(); }; }
   { const b = document.getElementById('wi_broken_discard_btn'); if (b) b.onclick = () => {
-      try { localStorage.removeItem(WI_SESSION_KEY); } catch (e) {}
+      wiDropSession();
       const el = document.getElementById('wi_broken_banner'); if (el) el.hidden = true;
       showToast('Discarded the broken what-if data');
     }; }
   { const b = document.getElementById('wi_resume_discard_btn'); if (b) b.onclick = () => {
-      try { localStorage.removeItem(WI_SESSION_KEY); } catch (e) {}
+      wiDropSession();
       const el = document.getElementById('wi_resume_banner'); if (el) el.hidden = true;
       showToast('Discarded the saved what-if');
     }; }
@@ -10358,11 +11027,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   // bootProfileSyncEngine (not the bare call) so an unexpected throw retries instead of leaving
   // __profileSyncEngineSettled permanently unset — see its comment above for the retry/backoff
   // policy and why a crash must retry rather than unblock profileFlushExecutor outright.
-  // R1 (0.3.0): profiles are ON BY DEFAULT — the deliberate release-step flag flip
-  // (DEC-035 rollback posture fulfilled). ?profiles=0 is the per-session opt-out
-  // (rollback lever without a rebuild); ?profiles=1 stays honored for old bookmarks.
-  window.__profilesEnabled = new URLSearchParams(location.search).get('profiles') !== '0';
   if (window.__profilesEnabled) bootProfileSyncEngine();
+  if (arrived) setTimeout(announcePerson, 1000, arrived);
   if (window.renderNetWorth) window.renderNetWorth();   // Overview is the default tab → draw the forecast on load
 
   // Accessibility: tablist semantics + keyboard-operable chips
@@ -10508,7 +11174,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
   // Restore the last-viewed tab on reload (default stays Overview). Runs on `load`, after init + the
   // first recompute have kicked off; clicking re-runs that tab's on-open logic.
-  window.addEventListener('load', () => {
+  window.addEventListener('load', () => __pageWiring.then(() => {
+    if (window.__personHeld) return;
     let t; try { t = load('itc.activetab'); } catch (e) {}
     // Migration: the Car tab became part of Decisions. Anyone whose last tab was 'auto' has a
     // saved value that now matches no button, and would silently land on Overview with no
@@ -10539,7 +11206,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       b.click();
       WhatIf.suppress = wasSuppressed;
     }
-  });
+  }));
 
   // ---- Overview (dashboard home): composes the other tabs' computed values into one picture ----
   function renderOverview() {
@@ -12886,6 +13553,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   function pjSavePrefs(p) {
     if (typeof WhatIf !== 'undefined' && WhatIf.active) { pjPrefsMem = p; return; }   // sandbox-only
     pjPrefsMem = null;
+    if (!mayWritePlan()) return;
     try { localStorage.setItem(PJ_ACCTS_KEY, JSON.stringify(p)); } catch (e) {}
     markProfileDirty();   // S1.2 Mechanism 1 (§6.1) — direct-write bypass site
   }
@@ -13218,7 +13886,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Clear the saved state and restore the HTML defaults (the 3 core accounts on, no Roth split, no
   // catch-up, $0 YTD, periods auto-derived). Use this to wipe out values you no longer want to keep.
   function resetMaxout() {
-    if (wiBlockIfActive('reset the Max-out planner')) return;
+    if (wiBlockIfActive('reset the Max-out planner') || !mayWritePlan()) return;
     try { localStorage.removeItem(MAXOUT_KEY); } catch (e) {}
     markProfileKeyRemoved(MAXOUT_KEY);   // S1.2 Mechanism 1 (§6.1): a removal is a mutation too —
                            // without this the reset never propagates and a later hydrate resurrects
@@ -13308,7 +13976,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!Array.isArray(list)) {
       // First run: seed built-ins and persist
       list = BUILTIN_CATS.map(c => ({ ...c }));
-      try { localStorage.setItem(ITC_CAT_KEY, JSON.stringify(list)); } catch (e) {}
+      if (planIsMine()) try { localStorage.setItem(ITC_CAT_KEY, JSON.stringify(list)); } catch (e) {}
       return list;
     }
     // Migration: ensure all built-ins are present and their immutable fields (label/color/locked)
@@ -13327,6 +13995,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   function saveCategories(list) {
+    if (!mayWritePlan()) return;
     try { localStorage.setItem(ITC_CAT_KEY, JSON.stringify(list)); } catch (e) {}
     markProfileDirty();   // S1.2 Mechanism 1 (§6.1) — direct-write bypass site. Deliberately NOT
                            // called from getCategories()'s read-path default-seed above — a
@@ -13905,7 +14574,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   // at all, which is the exact condition the positional bug lived in. Every mutation in this
   // file ends at saveBgb(), so stamping here cannot be forgotten by a future caller the way a
   // per-creation-site call could.
-  const saveBgb = () => {
+  const saveBgb = (opts) => {
     try { (bgb.buckets || []).forEach(b => {
       // Buckets and groups need identity for the same reason items did: a shared line has to
       // remember WHICH bucket it was placed in, and "the first bucket whose kind matches" is not
@@ -13915,7 +14584,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       (b.items || []).forEach(bgbEnsureIid);
       (b.groups || []).forEach(g => { if (g && !g.gid) g.gid = bgbNewIid(); (g.items || []).forEach(bgbEnsureIid); });
     }); } catch (e) {}
-    try { persist(BGB_KEY, JSON.stringify(bgb)); } catch (e) {}
+    try { persist(BGB_KEY, JSON.stringify(bgb), opts); } catch (e) {}
   };
   const STRATEGIES = {
     '50/30/20': { need: 0.50, want: 0.30, investment: 0.20 },
@@ -14202,7 +14871,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   // members" (the nudge path), never a stuck spinner.
   async function hbFetchRoster() {
     try {
-      const r = await fetch('/api/whoami');
+      const r = await fetch('/api/whoami', { cache: 'no-store' });
       if (!r.ok) throw new Error('whoami ' + r.status);
       const data = await r.json();
       hbRoster = (data.users || []).filter(u => u.role === 'member' && u.id !== '__owner__');
@@ -17436,7 +18105,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       // a fresh device stays quiet"). Reducing the app's write volume is a real question, but it is
       // not this change's question, and smuggling it into a UI commit is how a sync bug gets
       // reintroduced by something that reads like a tidy-up.
-      if (mo != null) { bgb.baseMonthly = mo; saveBgb(); bgbTotals(); }
+      if (mo != null) { bgb.baseMonthly = mo; saveBgb({ paint: true }); bgbTotals(); }
     }
     // LAST, on the locked and unlocked exits alike: its status line prints the base resolved above.
     bgbJobChangeSync();
@@ -17692,6 +18361,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     for (const gid of goalIds) {
       const g = goals.find(x => x.id === gid);
       if (!g) continue;   // already gone some other way (user hard-deleted it) — nothing to do; id-scoped, so this can NEVER be a stranger's row
+      if (!(await pageIsStillMine())) break;
       const orig = draftGoalByName.get((g.name || '').trim().toLowerCase());
       const touched = !orig || g.status !== 'active'
         || Math.abs((+g.target || 0) - (+orig.target || 0)) > 0.005
@@ -17706,6 +18376,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     for (const fid of fundIds) {
       const f = fundRows.find(x => x.id === fid);
       if (!f) continue;
+      if (!(await pageIsStillMine())) break;
       const touched = (f.history || []).length > 0;
       try {
         if (touched) { await _fetchJSON('/api/tracking/funds/' + fid, { method: 'DELETE' }); archived++; }              // no ?hard — archives (delete_fund default)
@@ -17733,6 +18404,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       ? ' Any goals/funds it created are removed too — unless you\'ve touched them since, in which case they\'re archived instead.'
       : '';
     if (!confirm('Revert this scenario?\n\nEvery plan baseline it installed is restored to what it was (or removed where none existed). Months you edited AFTER activating are kept as-is.' + entityLine + ' The scenario goes back to draft.')) return;
+    if (!(await pageIsStillMine())) return;
     try {
       const out = await scSend('POST', '/api/tracking/scenarios/' + id + '/revert', {});
       const kept = Object.keys(out.restored || {}).filter(m => out.restored[m] === 'kept-user-edit');
@@ -17799,6 +18471,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!s) return;
     WI_SESSION_ONLY_FIELDS.forEach(id => { if (s[id] == null) return; const e = $(id); if (e) e.value = s[id]; });
     try { formatUSDFields(); } catch (e) {}
+    try { paintAllLidScent(); } catch (e) {}
   }
 
   // Read-pin (M4): Actuals code reads the frozen pre-enter plan while in mode, never the live
@@ -17839,7 +18512,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   function wiDraftPersist() {
     if (WhatIf.suppress || !WhatIf.session) return;
     if (!WhatIf.session.draftEntities) WhatIf.session.draftEntities = { goals: [], funds: [] };
-    try { localStorage.setItem(WI_SESSION_KEY, JSON.stringify(WhatIf.session)); } catch (e) {}
+    wiSaveSession();
   }
   function wiDraftGoals() { return (WhatIf.session && WhatIf.session.draftEntities && WhatIf.session.draftEntities.goals) || []; }
   function wiDraftFunds() { return (WhatIf.session && WhatIf.session.draftEntities && WhatIf.session.draftEntities.funds) || []; }
@@ -17952,6 +18625,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     // dangerous; it is listed here beside glRender/sfRender because it is the same bug.
     try { bgbRender(); } catch (e) {}
     try { glRender(); sfRender(); } catch (e) {}
+    try { paintAllLidScent(); } catch (e) {}
   }
   // Re-run the exact same DOM-repopulation chain the app uses at boot, but reading through the
   // choke-point — so ONE function correctly restores either LIVE data (Discard, called after
@@ -17967,7 +18641,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   // boot-order" note near the top of this feature-tabs block). `wiRepopulateDom` stays as a local
   // alias immediately below so every existing in-IIFE call site (What-If enter/exit/resume/peek)
   // is untouched.
+  /** Repaints from storage, but never the live view from a plan that is someone else's. */
   function repopulateFromStorage() {
+    if (!WhatIf.active && !mayWritePlan()) return;
     reloadStateFromStorage();
     paintFromState();
   }
@@ -18121,15 +18797,17 @@ document.addEventListener('DOMContentLoaded', async () => {
   // updates the local session name immediately (so the banner reflects it even for a what-if
   // that was never saved); additionally PUTs to the server ONLY when a draftId already exists
   // — an unsaved sandbox has nothing server-side to rename yet, and that is not an error.
-  function wiDetailsRenameCommit() {
+  async function wiDetailsRenameCommit() {
     const inp = $('wi_details_name_input'); if (!inp || !WhatIf.active || !WhatIf.session) return;
     const name = (inp.value || '').trim();
     if (!name) { inp.focus(); return; }
     WhatIf.session.meta.name = name;
-    try { localStorage.setItem(WI_SESSION_KEY, JSON.stringify(WhatIf.session)); } catch (e) {}
+    wiSaveSession();
     const nm = $('wi_banner_name'); if (nm) nm.textContent = name;
-    if (WhatIf.session.meta.draftId) {
-      scSend('PUT', '/api/tracking/scenarios/' + WhatIf.session.meta.draftId, { name: name })
+    const draftId = WhatIf.session.meta.draftId;
+    if (draftId) {
+      if (!(await pageIsStillMine())) return;
+      scSend('PUT', '/api/tracking/scenarios/' + draftId, { name: name })
         .then(() => { wiRefreshDraftsList(); })
         .catch(e => showToast('Renamed locally — saving the name to your account failed: ' + (e.message || '')));
     } else {
@@ -18147,7 +18825,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     // 01-12 month range — matches _valid_month's server-side check (tracking_store.py).
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(v)) { inp.value = (WhatIf.session.meta && WhatIf.session.meta.activationMonth) || scDefaultMonth(); return; }
     WhatIf.session.meta.activationMonth = v;
-    try { localStorage.setItem(WI_SESSION_KEY, JSON.stringify(WhatIf.session)); } catch (e) {}
+    wiSaveSession();
     wiDetailsRefreshCatchup();
     wiSyncTaxYear();
   }
@@ -18329,6 +19007,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // ---- ENTER: edit REAL fields in place; nothing is repopulated (DOM already shows live) ----
   function wiEnter(name) {
+    if (!mayWritePlan()) return;
     if (WhatIf.active) { showToast('Already in What-If Mode'); return; }
     // A resumable session may still be waiting (the boot resume-bar) — starting fresh
     // overwrites it; make that explicit instead of silent (code-review should-fix #3).
@@ -18345,12 +19024,13 @@ document.addEventListener('DOMContentLoaded', async () => {
       meta: { name: (name || 'Untitled what-if').trim() || 'Untitled what-if', draftId: null,
               baselineAt: new Date().toISOString(), enteredAt: new Date().toISOString(),
               payloadVersion: 2, clientState: clientState, activationMonth: scDefaultMonth(),
+              person: wiMyNames()[0],
               sessionOnlyFields: wiSnapshotSessionOnlyFields() },   // TODO-245
       live: wiScopedSnapshotLive(),
       baseline: wiScopedSnapshotLive(),
       draftEntities: { goals: [], funds: [] },   // TODO-243 Phase 2 §3.1 — additions only, never real rows
     };
-    try { localStorage.setItem(WI_SESSION_KEY, JSON.stringify(WhatIf.session)); } catch (e) {}
+    wiSaveSession();
     WhatIf.active = true;   // set BEFORE any input can fire
     wiShowActiveBanner();
     wiStartHeartbeat();
@@ -18370,6 +19050,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     try { session = JSON.parse(localStorage.getItem(WI_SESSION_KEY)); } catch (e) { session = null; }
     if (!session || !session.live || !session.baseline) { showToast('Could not read the saved what-if — try Discard'); return; }
     if (!session.meta || session.meta.payloadVersion !== 2) { showToast('Legacy or incomplete what-if data — discard and start a new one'); return; }   // WI-02: a meta-less blob must not resume
+    if (wiIsAnothers(session.meta.person)) return;
     if (!wiAcquireLock((session.meta && session.meta.name) || 'what-if')) return;
     // Retire the resume bar BEFORE the first await below. The bar's Discard button deletes
     // itc.whatif.session, but the multi-hundred-millisecond year-switch await used to keep the
@@ -18408,7 +19089,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     // return to live reality first (e.g. reverting the active scenario from inside a what-if).
     WhatIf.suppress = true;
     WhatIf.active = false;
-    try { localStorage.removeItem(WI_SESSION_KEY); } catch (e) {}
+    wiDropSession();
     wiReleaseLock();
     wiStopHeartbeat();
     restoreLiveTaxYear();   // before the repopulate: restoreState() moves tables to TAX_YEAR
@@ -18470,6 +19151,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     // a scenario-table row is hypothetical-by-definition, not real Actuals data (M4 is unaffected).
     if (parkSpec) {
       const parked = await wiParkUpsert(parkSpec);
+      if (parked === null) return;
       showToast(parked
         ? 'What-if parked — saved to your account, resume it from any device.'
         : 'What-if parked on this device — could not reach the server to sync it.');
@@ -18481,20 +19163,20 @@ document.addEventListener('DOMContentLoaded', async () => {
   // ---- SAVE AS: branch the current what-if into a separate NEW scenario draft ----
   async function wiSaveDraftAs() {
     if (!WhatIf.active || !WhatIf.session) return;
-    const cur = (WhatIf.session.meta && WhatIf.session.meta.name) || 'Untitled what-if';
+    const session = WhatIf.session;
+    const cur = (session.meta && session.meta.name) || 'Untitled what-if';
     const name = (prompt('Save as a new scenario — name:', cur + ' (variant)') || '').trim();
     if (!name) return;
-    const prevId = WhatIf.session.meta.draftId, prevName = WhatIf.session.meta.name;
-    WhatIf.session.meta.draftId = null;      // force wiSaveDraft down the POST (create) path
-    WhatIf.session.meta.name = name;
+    const prevId = session.meta.draftId, prevName = session.meta.name;
+    session.meta.draftId = null;      // force wiSaveDraft down the POST (create) path
+    session.meta.name = name;
     const out = await wiSaveDraft(false);
     if (out && out.id) {
-      const nm = $('wi_banner_name'); if (nm) nm.textContent = name;
-      try { localStorage.setItem(WI_SESSION_KEY, JSON.stringify(WhatIf.session)); } catch (e) {}
+      if (WhatIf.session === session) { const nm = $('wi_banner_name'); if (nm) nm.textContent = name; wiSaveSession(); }
       wiRefreshDraftsList();
     } else {
       // creation failed — reattach to the original draft so a later Save updates it, not a new one
-      WhatIf.session.meta.draftId = prevId; WhatIf.session.meta.name = prevName;
+      session.meta.draftId = prevId; session.meta.name = prevName;
     }
   }
 
@@ -18521,15 +19203,17 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
   async function wiSaveDraft(silent) {
     if (!WhatIf.active || !WhatIf.session) return null;
-    const name = (WhatIf.session.meta && WhatIf.session.meta.name) || 'Untitled what-if';
-    const spec = wiBuildSpecFromLive(WhatIf.session.meta.activationMonth);
+    const session = WhatIf.session;
+    const name = (session.meta && session.meta.name) || 'Untitled what-if';
+    const spec = wiBuildSpecFromLive(session.meta.activationMonth);
     if (!spec) { if (!silent) showToast('Nothing to save yet — let the Tax tab calculate once'); return null; }
+    if (!(await pageIsStillMine())) return null;
     const payloadStr = JSON.stringify(spec);
     try {
       let out;
-      if (WhatIf.session.meta.draftId) { await scSend('PUT', '/api/tracking/scenarios/' + WhatIf.session.meta.draftId, { name: name, spec: spec }); out = { id: WhatIf.session.meta.draftId }; }
-      else { out = await scSend('POST', '/api/tracking/scenarios', { name: name, spec: spec }); WhatIf.session.meta.draftId = out.id; }
-      try { localStorage.setItem(WI_SESSION_KEY, JSON.stringify(WhatIf.session)); } catch (e) {}
+      if (session.meta.draftId) { await scSend('PUT', '/api/tracking/scenarios/' + session.meta.draftId, { name: name, spec: spec }); out = { id: session.meta.draftId }; }
+      else { out = await scSend('POST', '/api/tracking/scenarios', { name: name, spec: spec }); session.meta.draftId = out.id; }
+      if (WhatIf.session === session) wiSaveSession();
       if (!silent) showToast('Draft saved (' + (payloadStr.length / 1024).toFixed(1) + ' KB)');
       return out;
     } catch (e) { if (!silent) showToast('Save failed: ' + (e.message || '')); return null; }
@@ -18563,6 +19247,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const fundNames = new Set(existingFunds.map(f => (f.name || '').trim().toLowerCase()));
     for (const g of goals) {
       const key = (g.name || '').trim().toLowerCase();
+      if (!(await pageIsStillMine())) { out.failedGoals.push(g); continue; }
       if (goalNames.has(key)) { out.existedGoals++; continue; }   // a REAL pre-existing goal — skip creating a duplicate; its id is NEVER recorded against this scenario
       try {
         const body = { name: g.name, target: g.target, targetDate: g.targetDate };
@@ -18574,6 +19259,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
     for (const f of funds) {
       const key = (f.name || '').trim().toLowerCase();
+      if (!(await pageIsStillMine())) { out.failedFunds.push(f); continue; }
       if (fundNames.has(key)) { out.existedFunds++; continue; }
       try {
         const body = { name: f.name, bucket: f.bucket, monthlyContribution: f.monthlyContribution || 0, recurrence: f.recurrence || 'none' };
@@ -18603,8 +19289,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
   function wiMaterializeHideBanner() {
     const el = $('wi_materialize_banner'); if (el) el.hidden = true;
+    wiDropPending(wiMaterializePending && wiMaterializePending.scenarioId);
     wiMaterializePending = null;
-    try { localStorage.removeItem(WI_PENDING_MATERIALIZE_KEY); } catch (e) {}
   }
   // ---- Materialize-and-record wrapper (TODO-243 Phase 2 code-review BLOCKER fix) ----
   // The bookkeeping-POST half of the fix: after (idempotently) creating whatever hasn't been
@@ -18622,7 +19308,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     let bookkeepingOk = true;
     if (Object.keys(allDoneGoals).length || Object.keys(allDoneFunds).length) {
       try {
-        await post('/api/tracking/scenarios/' + scenarioId + '/materialized',
+        if (!(await pageIsStillMine())) bookkeepingOk = false;
+        else await post('/api/tracking/scenarios/' + scenarioId + '/materialized',
           { goalIds: Object.values(allDoneGoals), fundIds: Object.values(allDoneFunds) });
       } catch (e) {
         // 409 = the scenario is no longer active (reverted/re-activated elsewhere in the
@@ -18640,17 +19327,18 @@ document.addEventListener('DOMContentLoaded', async () => {
     const existedTotal = mat.existedGoals + mat.existedFunds;
     const needsRetry = failedTotal > 0 || !bookkeepingOk;
     if (needsRetry) {
-      wiMaterializePending = { scenarioId: scenarioId, draftEntities: draftEntities, doneGoals: allDoneGoals, doneFunds: allDoneFunds };
-      try { localStorage.setItem(WI_PENDING_MATERIALIZE_KEY, JSON.stringify(wiMaterializePending)); } catch (e) {}
+      wiMaterializePending = { scenarioId: scenarioId, draftEntities: draftEntities, doneGoals: allDoneGoals, doneFunds: allDoneFunds,
+        person: wiMyNames()[0] };
+      wiKeepPending(wiMaterializePending);
       wiMaterializeShowBanner({ createdTotal: createdTotal, existedTotal: existedTotal, failedTotal: failedTotal, bookkeepingOk: bookkeepingOk });
     } else {
       wiMaterializePending = null;
-      try { localStorage.removeItem(WI_PENDING_MATERIALIZE_KEY); } catch (e) {}
+      wiDropPending(scenarioId);
     }
     return { createdTotal: createdTotal, existedTotal: existedTotal, failedTotal: failedTotal, bookkeepingOk: bookkeepingOk, needsRetry: needsRetry };
   }
   async function wiMaterializeRetry() {
-    if (!wiMaterializePending) return;
+    if (!wiMaterializePending || !(await pageIsStillMine())) return;
     const p = wiMaterializePending;
     const r = await wiMaterializeAndRecord(p.draftEntities, p.scenarioId, p.doneGoals, p.doneFunds);
     if (!r.needsRetry) showToast('All planned items created');
@@ -18666,7 +19354,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   // ---- ACTIVATE: install the plan baseline for months >= M, then copy the twin -> the live keys ----
   async function wiActivate() {
     if (!WhatIf.active || !WhatIf.session) return;
-    const actMonth = (WhatIf.session.meta && WhatIf.session.meta.activationMonth) || scDefaultMonth();
+    const session = WhatIf.session;
+    const actMonth = (session.meta && session.meta.activationMonth) || scDefaultMonth();
     const spec = wiBuildSpecFromLive(actMonth);
     if (!spec) { showToast('Nothing to activate yet — let the Tax tab calculate once'); return; }
     const draftGoalsN = (spec.draftEntities && spec.draftEntities.goals && spec.draftEntities.goals.length) || 0;
@@ -18677,17 +19366,20 @@ document.addEventListener('DOMContentLoaded', async () => {
           draftFundsN ? (draftFundsN + ' planned fund' + (draftFundsN === 1 ? '' : 's')) : null,
         ].filter(Boolean).join(' + ') + '.')
       : '';
-    if (!confirm('Activate “' + ((WhatIf.session.meta && WhatIf.session.meta.name) || 'this what-if') + '” from ' + actMonth + '?\n\nThis writes your plan baseline for ' + scMonthsSpan(actMonth) + '. Earlier months are untouched, your current plans for those months are snapshotted, and one click reverts everything.' + draftSuffix)) return;
-    let draftId = WhatIf.session.meta.draftId;
-    if (!draftId) {
+    if (!confirm('Activate “' + ((session.meta && session.meta.name) || 'this what-if') + '” from ' + actMonth + '?\n\nThis writes your plan baseline for ' + scMonthsSpan(actMonth) + '. Earlier months are untouched, your current plans for those months are snapshotted, and one click reverts everything.' + draftSuffix)) return;
+    if (!(await pageIsStillMine())) return;
+    let draftId = session.meta.draftId;
+    if (!draftId && WhatIf.session === session) {
       const created = await wiSaveDraft(true);
       draftId = created && created.id;
       if (!draftId) { showToast('Could not save a draft to activate'); return; }
+      if (!(await pageIsStillMine())) return;
     }
+    if (WhatIf.session !== session) { showToast('Not activated. The what-if was closed first.'); return; }
     try {
       const out = await scSend('POST', '/api/tracking/scenarios/' + draftId + '/activate', {
         activationMonth: actMonth, planMonths: scPlanMonths(spec),
-        clientState: (WhatIf.session.meta && WhatIf.session.meta.clientState) || {},
+        clientState: (session.meta && session.meta.clientState) || {},
       });
       const sm = out.summary || {};
       // SHOULD-FIX (code review 2026-07-28): snapshot the pending-materialization record BEFORE
@@ -18696,15 +19388,15 @@ document.addEventListener('DOMContentLoaded', async () => {
       // top-level, reconciles this on next boot). wiMaterializeAndRecord keeps this key in sync
       // as it progresses; this is only the FIRST write, covering the gap before it ever runs.
       if (draftGoalsN || draftFundsN) {
-        try {
-          localStorage.setItem(WI_PENDING_MATERIALIZE_KEY,
-            JSON.stringify({ scenarioId: draftId, draftEntities: spec.draftEntities, doneGoals: {}, doneFunds: {} }));
-        } catch (e) {}
+        wiKeepPending({ scenarioId: draftId, draftEntities: spec.draftEntities, doneGoals: {}, doneFunds: {},
+          person: wiMyNames()[0] });
       }
+      if (!(await pageIsStillMine())) return;
+      if (WhatIf.session !== session) { showToast('Activated. The what-if was closed first, so the inputs here are unchanged.'); return; }
       // Copy twin -> live: the DOM already reflects exactly this data (it was edited in place),
       // so this just makes the real keys match what the user has been looking at.
       WI_SCOPED_KEYS.forEach(k => {
-        let v = WhatIf.session.live[k];
+        let v = session.live[k];
         if (v == null) return;   // key absent at enter → leave it absent (never write "null")
         // The scenario's choices go live; its tax YEAR does not. Shipped tables from a 2027
         // what-if become the live year's shipped tables (edited tables carry over as they are),
@@ -18715,7 +19407,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
         try { localStorage.setItem(k, WI_RAW_KEYS.has(k) ? v : JSON.stringify(v)); } catch (e) {}
       });
-      try { localStorage.removeItem(WI_SESSION_KEY); } catch (e) {}
+      wiDropSession();
       wiReleaseLock();
       wiStopHeartbeat();
       // TODO-245: these fields are never part of WI_SCOPED_KEYS/spec (session-only, never
@@ -18728,8 +19420,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       restoreLiveTaxYear();
       wiHideBanner();
       showToast('Activated — ' + (sm.monthsWritten || 0) + ' month plans installed (' + (sm.monthsOverwritten || 0) + ' replaced)');
+      markProfileDirty();
       WhatIf.suppress = true;
       try { await recompute(); } finally { WhatIf.suppress = false; }
+      markProfileDirty();
       // TODO-243 Phase 2 §3.5 step 4: materialize draft goals/funds — strictly AFTER full
       // teardown (WhatIf.active is already false, twin→live already copied, session already
       // gone, the settling recompute above already ran) so these POSTs are ordinary LIVE-mode
@@ -18785,6 +19479,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   async function wiParkUpsert(spec) {
     let existing = null;
     try { existing = wiParkedRowFrom(await wiFetchScenarioRows()); } catch (e) {}
+    if (!(await pageIsStillMine())) return null;
     try {
       if (existing) { await scSend('PUT', '/api/tracking/scenarios/' + existing.id, { name: WI_PARKED_NAME, spec: spec }); return true; }
       await scSend('POST', '/api/tracking/scenarios', { name: WI_PARKED_NAME, spec: spec });
@@ -18792,6 +19487,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     } catch (e) {
       // The existing row raced to 'active' (or some other conflict) between the list and the PUT
       // — fall back to a fresh row rather than losing the park.
+      if (!(await pageIsStillMine())) return null;
       try { await scSend('POST', '/api/tracking/scenarios', { name: WI_PARKED_NAME, spec: spec }); return true; }
       catch (e2) { return false; }
     }
@@ -18902,6 +19598,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const inp = popup && popup.querySelector('[data-wirename-input="' + id + '"]');
     const name = ((inp && inp.value) || '').trim();
     if (!name) { if (inp) inp.focus(); return; }
+    if (!(await pageIsStillMine())) return;
     try { await scSend('PUT', '/api/tracking/scenarios/' + id, { name: name }); wiPickerRenameId = null; await wiRefreshDraftsList(); }
     catch (e) { showToast('Rename failed: ' + (e.message || '')); }
   }
@@ -18912,6 +19609,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     opts = opts || {};
     let s;
     try { s = await scGet('/api/tracking/scenarios/' + id); } catch (e) { showToast('Could not load this what-if'); return; }
+    if (!(await pageIsStillMine())) return;
     const spec = (s.payload || {}).spec || {};
     const displayName = opts.displayName || s.name;
     if (!WhatIf.active) wiEnter(displayName);
@@ -18931,7 +19629,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     // fall back to comp-only (base/bonus/filing) best effort via scApplyComp.
     if (spec.sessionLive && typeof spec.sessionLive === 'object') {
       WhatIf.session.live = spec.sessionLive;
-      try { localStorage.setItem(WI_SESSION_KEY, JSON.stringify(WhatIf.session)); } catch (e) {}
+      wiSaveSession();
       WhatIf.suppress = true;
       // Tri-state: only a definite fetch failure (false) counts; null (superseded) means nothing
       // failed. No separate warning toast here: the "Loaded" toast below would clobber it (single
@@ -18953,7 +19651,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
       showToast(loadedToast);
     } else {
-      try { localStorage.setItem(WI_SESSION_KEY, JSON.stringify(WhatIf.session)); } catch (e) {}
+      wiSaveSession();
       if (spec.comp) scApplyComp(spec, null);   // legacy draft (no sessionLive) — comp fields only
       // A legacy draft ran no wiSwitchToSessionYear above, so this is its year switch. Run it
       // QUIET and BEFORE the toast, the same way the sessionLive branch does: the toast is a
@@ -19035,6 +19733,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       { const pd = e.target.closest('[data-wiparkdel]');
         if (pd) {
           if (!confirm('Discard the parked what-if? The changes in it are not saved anywhere else.')) return;
+          if (!(await pageIsStillMine())) return;
           try { await scSend('DELETE', '/api/tracking/scenarios/' + pd.dataset.wiparkdel); await wiRefreshDraftsList(); }
           catch (err) { showToast('Could not discard it: ' + (err.message || '')); }
           return;
@@ -19053,7 +19752,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       const rc = e.target.closest('[data-wirename-cancel]'); if (rc) { wiPickerRenameId = null; await wiRefreshDraftsList(); return; }
       const dl = e.target.closest('[data-widel]');
       if (dl) {
-        if (!confirm('Delete this what-if?')) return;
+        if (!confirm('Delete this what-if?') || !(await pageIsStillMine())) return;
         try { await scSend('DELETE', '/api/tracking/scenarios/' + dl.dataset.widel); await wiRefreshDraftsList(); }
         catch (err) { showToast('Delete failed: ' + (err.message || '')); }
       }
@@ -19096,6 +19795,16 @@ document.addEventListener('DOMContentLoaded', async () => {
   // These functions live inside this IIFE and are otherwise invisible outside it; expose the
   // real transition entry points (not simulators) so external drivers/console can exercise the
   // actual enter/resume/save/activate/discard/lock paths end to end.
+  /** Leaves the mode without touching the sandbox, which stays its maker's. */
+  window.wiStepAside = function () {
+    if (!WhatIf.active) return;
+    WhatIf.suppress = true;
+    WhatIf.active = false;
+    wiReleaseLock();
+    wiStopHeartbeat();
+    WhatIf.session = null; WhatIf.frozen = null;
+    wiHideBanner();
+  };
   window.wiEnter = wiEnter;
   window.wiResume = wiResume;
   window.wiSaveDraft = wiSaveDraft;
@@ -21588,6 +22297,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
     if (!window.__nwForecast && window.renderNetWorth) { try { await window.renderNetWorth(); } catch (e) {} }
     const nf = window.__nwForecast || { yearByYear: [], anchorValue: 0 };
+    if (!(await pageIsStillMine())) return;
     try {
       await post('/api/tracking/plan/' + month + '/lock', {
         bucketPlanned: bucketPlanned, incomePlanned: incomeBase, savingsRatePlanned: savingsTarget,
@@ -21611,7 +22321,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     // Guarded like every other ledger write on this tab. What it writes is real rather than
     // fantasy, so this is not a correctness fix -- but it was the only unguarded write here, and
     // one exception is how the next reader concludes the guard is optional.
-    if (!WhatIf.active) {
+    if (!WhatIf.active && mayWritePlan()) {
       try {
         const cu = await post('/api/tracking/schedules/catch-up', {});
         // materialize_due_schedules documents this contract: "the surviving problem is reported
@@ -27941,7 +28651,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 })();
 
 </script>
-<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="toast" id="toast" role="status" aria-live="polite" inert></div>
 </body>
 
 </html>

@@ -293,6 +293,9 @@ def apply_brackets(income: float, brackets: list[Bracket]) -> float:
 
 
 def find_marginal(income: float, brackets: list[Bracket]) -> float:
+    """The rate of the bracket `income` falls in; a base at or below zero is in none, so 0."""
+    if income <= 0:
+        return 0.0
     for b in brackets:
         upper = b.upper if b.upper is not None else float("inf")
         if income <= upper:
@@ -311,7 +314,21 @@ def calculate(i: Inputs) -> dict:
     `investment` holds what investment income adds on top of wages and the bonus. A negative
     bonus counts as zero under investment income, so it never frees deduction for it.
     `investment.ltcgAt0` includes the gains that the deduction covers, and the three `ltcgAt*`
-    figures add up to `investment.preferentialIncome`.
+    figures add up to `investment.preferentialIncome`. `investment.ltcgTax` is the smaller of the tax
+    on those three and the ordinary rates on the same income (IRS gains worksheet, line 25).
+
+    An HSA amount above the wages cannot have come from payroll, so it was paid directly. Up to
+    what the limit leaves after employer and payroll money, it comes off the other income in the
+    same order, and off AGI and both MAGI figures, which may then be below zero.
+
+    The payroll wage bases come down only by the HSA that the primary earner's own pay can hold
+    after the 401(k), the other pre-tax elections and the premiums: that is the paycheck it comes
+    from, and the spouse's wages make no room in it. The rest lowers no payroll tax, whether the
+    limit leaves room to deduct it or not.
+
+    `rates.marginal` is the federal bracket of the wage taxable income, and 0 when the whole return
+    has no taxable income. When the wages stay inside the deduction but other income does not, it is
+    the first bracket's rate.
 
     Share-sale results and recurring gains are netted as on Schedule D: short-term, long-term, then
     across. At most `capital_loss_limit` of a remaining net loss comes off ordinary income and AGI,
@@ -377,7 +394,8 @@ def calculate(i: Inputs) -> dict:
     # as before TODO-247. Of the four, only hsa/mdv also reduce the PRIMARY's own FICA
     # base (fica_wages_primary, below) — never the spouse's; trad_401k is FICA-taxable
     # (see the field annotation at line ~85) and employer match is excluded from
-    # taxable_additions entirely, so neither one touches fica_wages_primary. That
+    # taxable_additions entirely, so neither one is subtracted from fica_wages_primary,
+    # though trad_401k limits the HSA part that the primary's own pay can hold. That
     # hsa/mdv reduce only the primary's FICA base is genuinely correct, not
     # an oversight: Social Security/Medicare withholding is a per-W-2 mechanism (each
     # employer withholds against its own employee's own wages), so a deduction elected
@@ -399,7 +417,8 @@ def calculate(i: Inputs) -> dict:
     # legally fund the full $8,750 family limit from savings/gift/spousal funds outside
     # payroll) — but a non-payroll HSA is an ABOVE-THE-LINE §223 deduction taken at the
     # JOINT-RETURN level on Form 1040, not a per-W-2 Box-1 adjustment, so subtracting it
-    # from the HOUSEHOLD total (this formula) is exactly what real math does too.
+    # from the HOUSEHOLD total (this formula), and carrying what exceeds that total to
+    # `direct_hsa_deduction` below, is exactly what real math does too.
     # Working the two orderings out algebraically — a per-W-2 floor for the
     # payroll-sourced trad_401k/mdv, THEN an above-the-line household floor for hsa —
     # gives two DISTINCT claims that this comment used to merge into one (fix-round
@@ -461,9 +480,9 @@ def calculate(i: Inputs) -> dict:
     # other per-person payroll items below — CA SDI, WA PFML, WA Cares) must be computed
     # on each earner's own wage base, not a pooled household total, or a couple who
     # split $300k into two $150k earners is wrongly capped as if it were one $300k
-    # earner. `fica_wages_primary` is BYTE-IDENTICAL to the pre-TODO-247 `fica_wages`
-    # formula (same operations, same order) so an empty/zero spouse_salary reproduces
-    # today's exact float bit pattern (IEEE `x + 0.0 == x`). `fica_wages` remains the
+    # earner. `fica_wages_primary` is BYTE-IDENTICAL to the pre-DEC-040 `fica_wages`
+    # whenever the primary's pay can hold the whole HSA, so an empty/zero spouse_salary
+    # then reproduces that float bit pattern (IEEE `x + 0.0 == x`). `fica_wages` remains the
     # HOUSEHOLD AGGREGATE — its pre-existing meaning is preserved and it still feeds
     # Medicare/Additional-Medicare below, which are genuinely combined-base taxes.
     #
@@ -471,7 +490,7 @@ def calculate(i: Inputs) -> dict:
     # round 2026-08-05 — a DIFFERENT "finding D" than the negative-spouse-salary clamp
     # referenced two lines below; that one is from the FIRST fix round, this one is
     # from the second): `fica_wages_primary` absorbs hsa/mdv only — NOT trad_401k, which
-    # is FICA-taxable (see the field annotation at line ~85), so it has no term below;
+    # is FICA-taxable (see the field annotation at line ~85) and only limits the HSA part;
     # the spouse's own FICA base (`fica_wages_spouse`, below) absorbs NONE of hsa/mdv
     # either — there is no per-spouse deduction field to attribute them to instead
     # (locked scope: spouse_salary is wages-only). This is correct when the deductions
@@ -490,13 +509,22 @@ def calculate(i: Inputs) -> dict:
     # NOT fixed in this round — reported for a modeling decision, not silently changed.
     # This comment's job is only to make the behavior a documented, tested decision
     # instead of a silent accident.
-    fica_wages_primary = max(0.0, i.salary + taxable_additions - i.hsa - mdv)
+    primary_wages_before_hsa = max(0.0, i.salary + taxable_additions - i.trad_401k - i.other_pre_tax - mdv)
+    hsa_by_primary_payroll = min(i.hsa, primary_wages_before_hsa)
+    fica_wages_primary = max(0.0, i.salary + taxable_additions - hsa_by_primary_payroll - mdv)
     fica_wages_spouse = spouse   # already clamped above (finding D, FIRST fix round) — no need to re-clamp
     fica_wages = fica_wages_primary + fica_wages_spouse
 
+    hsa_legal = i.hsa_limit_family if i.hsa_coverage == "family" else i.hsa_limit_self
+    hsa_employee_cap = max(0.0, hsa_legal - i.employer_hsa)
+    wages_before_hsa = max(0.0, i.salary + spouse + taxable_additions - i.trad_401k - i.other_pre_tax - mdv)
+    hsa_by_payroll = min(i.hsa, wages_before_hsa)
+    direct_hsa_deduction = min(max(0.0, i.hsa - wages_before_hsa),
+                               max(0.0, hsa_employee_cap - hsa_by_payroll))
+
     # Federal income tax
     fed_taxable = max(0.0, fed_wages - i.fed_std_deduction)
-    unused_std_deduction = max(0.0, i.fed_std_deduction - fed_wages)
+    unused_deductions = max(0.0, i.fed_std_deduction - fed_wages) + direct_hsa_deduction
     fed_tax = apply_brackets(fed_taxable, i.fed_brackets)
 
     # FICA
@@ -570,37 +598,11 @@ def calculate(i: Inputs) -> dict:
     # regular paycheck do NOT). Effective rate (below) includes the bonus tax too.
     # total_comp is a HOUSEHOLD aggregate (TODO-247): +spouse.
     total_comp = i.salary + spouse + taxable_additions + i.employer_hsa + i.bonus
-    marginal = find_marginal(fed_taxable, i.fed_brackets)
-    # All-in marginal on the next earned wage dollar: fed bracket + FICA (+ CA when applicable).
-    # This is the true wedge on a dollar of pay; the fed-only figure understates it.
-    marginal_all_in = marginal + i.medicare_rate
-    if fica_wages >= i.addl_medicare_threshold:
-        marginal_all_in += i.addl_medicare_rate
-    # SS-headroom test uses the PRIMARY's own wage base (TODO-247, locked scope): "the
-    # next earned wage dollar" here means the PRIMARY earner's next dollar (this figure
-    # has no per-spouse variant), so its SS-cap check must mirror bonus_ss below and use
-    # fica_wages_primary, not the household aggregate fica_wages. Forced by the
-    # empty-spouse byte-identity requirement (fica_wages_primary == fica_wages when
-    # spouse_salary is 0, so single-filer/no-spouse output is unchanged).
-    if fica_wages_primary < i.ss_wage_base:
-        marginal_all_in += i.ss_rate
-    if i.state == "WA":
-        marginal_all_in += i.wa_cares_rate
-        # JUDGMENT CALL (TODO-247 — not explicitly enumerated in the locked spec, flagged
-        # per its own instruction to say so rather than decide silently): WA PFML is
-        # capped at the SS wage base PER PERSON, mechanically identical to the SS
-        # headroom test just above. Applying the same "primary earner's own headroom"
-        # reasoning here for consistency; byte-identical for empty spouse_salary either way.
-        if fica_wages_primary < i.ss_wage_base:
-            marginal_all_in += i.wa_pfml_total_rate * i.wa_pfml_employee_share
-
-    hsa_legal = i.hsa_limit_family if i.hsa_coverage == "family" else i.hsa_limit_self
-    hsa_employee_cap = max(0.0, hsa_legal - i.employer_hsa)
 
     # ----- Bonus: incremental (marginal) taxes stacked on top of regular wages -----
     # The bonus is NOT reduced by any payroll deduction and does NOT change any
     # wage base, take-home, or the regular tax section above.
-    bonus_fed = apply_brackets(fed_taxable - unused_std_deduction + i.bonus, i.fed_brackets) - fed_tax
+    bonus_fed = apply_brackets(fed_taxable - unused_deductions + i.bonus, i.fed_brackets) - fed_tax
     # Bonus attributed to the PRIMARY earner only (TODO-247 locked scope: bonus is a
     # primary/household-level field, not split). It must ride the PRIMARY's own SS
     # headroom (fica_wages_primary), not the household-aggregate fica_wages — otherwise
@@ -691,10 +693,11 @@ def calculate(i: Inputs) -> dict:
             st_amount, lt_amount = net_capital, 0.0
     # Ordinary-rate income stacks on ordinary taxable income (incl. ESPP comp + short-term disposition gains).
     ordinary_additions = st_amount + non_qual_div + interest + disp_ordinary + st_sale_amount
-    investment_stack_base = fed_taxable - unused_std_deduction + max(0.0, i.bonus)
+    investment_stack_base = fed_taxable - unused_deductions + max(0.0, i.bonus)
     oti = investment_stack_base + ordinary_additions
     tax_below_investments = apply_brackets(investment_stack_base, i.fed_brackets)
-    inv_ordinary_tax = apply_brackets(oti, i.fed_brackets) - tax_below_investments
+    ordinary_tax_with_investments = apply_brackets(oti, i.fed_brackets)
+    inv_ordinary_tax = ordinary_tax_with_investments - tax_below_investments
     # Preferential income (LTCG + qualified dividends + long-term disposition gains) stacks ABOVE,
     # taxed at 0/15/20% by where it lands in the total-taxable-income stack.
     pref_income = lt_amount + qual_div + lt_sale_amount
@@ -705,7 +708,9 @@ def calculate(i: Inputs) -> dict:
     ltcg_at_0 = max(0.0, min(pti_end, i.ltcg_0pct_upper) - oti)
     ltcg_at_15 = max(0.0, min(pti_end, i.ltcg_15pct_upper) - max(oti, i.ltcg_0pct_upper))
     ltcg_at_20 = max(0.0, pti_end - max(oti, i.ltcg_15pct_upper))
-    ltcg_tax = ltcg_at_15 * 0.15 + ltcg_at_20 * 0.20
+    ltcg_tax_at_gain_rates = ltcg_at_15 * 0.15 + ltcg_at_20 * 0.20
+    ltcg_tax_at_ordinary_rates = apply_brackets(pti_end, i.fed_brackets) - ordinary_tax_with_investments
+    ltcg_tax = min(ltcg_tax_at_gain_rates, ltcg_tax_at_ordinary_rates)
     # NIIT (§1411): 3.8% on the LESSER of net investment income or (MAGI − threshold).
     signed_investment_income = lt_amount + st_amount + i.ordinary_dividends + interest + sale_nii
     net_investment_income = max(0.0, signed_investment_income)
@@ -718,7 +723,8 @@ def calculate(i: Inputs) -> dict:
     # $30,000 bonus reported MAGI $150,000 and a Roth cap of $7,500, when the true MAGI is
     # $180,000, above the $168,000 phase-out, and the correct cap is $0. The app was telling
     # someone they could make a contribution the IRS charges 6% a year to unwind.
-    magi_niit = fed_wages + i.bonus + signed_investment_income + disp_ordinary   # ESPP comp raises MAGI but not NII
+    magi_niit = (fed_wages + i.bonus + signed_investment_income + disp_ordinary   # ESPP comp raises MAGI but not NII
+                 - direct_hsa_deduction)
     niit = max(0.0, min(net_investment_income, max(0.0, magi_niit - i.niit_threshold)) * i.niit_rate)
     # WA capital-gains excise (filing-time, like the rest of this section): LONG-TERM
     # gains only — STCG, dividends, interest, and W-2 stock comp are out of scope.
@@ -734,19 +740,49 @@ def calculate(i: Inputs) -> dict:
     total_investment_income = ordinary_additions + pref_income
     inv_eff = max(0.0, investment_tax) / total_investment_income if total_investment_income > 0 else 0.0
 
+    marginal = 0.0
+    if pti_end > 0:
+        marginal = (find_marginal(fed_taxable, i.fed_brackets) if fed_taxable > 0
+                    else i.fed_brackets[0].rate)
+    # All-in marginal on the next earned wage dollar: fed bracket + FICA (+ CA when applicable).
+    # This is the true wedge on a dollar of pay; the fed-only figure understates it.
+    marginal_all_in = marginal + i.medicare_rate
+    if fica_wages >= i.addl_medicare_threshold:
+        marginal_all_in += i.addl_medicare_rate
+    # SS-headroom test uses the PRIMARY's own wage base (DEC-040, locked scope): "the
+    # next earned wage dollar" here means the PRIMARY earner's next dollar (this figure
+    # has no per-spouse variant), so its SS-cap check must mirror bonus_ss above and use
+    # fica_wages_primary, not the household aggregate fica_wages. Forced by the
+    # empty-spouse byte-identity requirement (fica_wages_primary == fica_wages when
+    # spouse_salary is 0, so single-filer/no-spouse output is unchanged).
+    if fica_wages_primary < i.ss_wage_base:
+        marginal_all_in += i.ss_rate
+    if i.state == "WA":
+        marginal_all_in += i.wa_cares_rate
+        # JUDGMENT CALL (DEC-040 — not explicitly enumerated in the locked spec, flagged
+        # per its own instruction to say so rather than decide silently): WA PFML is
+        # capped at the SS wage base PER PERSON, mechanically identical to the SS
+        # headroom test just above. Applying the same "primary earner's own headroom"
+        # reasoning here for consistency; byte-identical for empty spouse_salary either way.
+        if fica_wages_primary < i.ss_wage_base:
+            marginal_all_in += i.wa_pfml_total_rate * i.wa_pfml_employee_share
+
     # AGI: Box-1 wages + all 1040 investment income (incl. the disposition explorer —
-    # see disp_ordinary/disp_st_gain/disp_lt_gain, above). Equals magi_niit for the
-    # modeled inputs (no foreign-income addbacks). AGI can DIFFER from the canonical Roth
-    # MAGI below only when the explorer holds a sale — see that block's rationale.
-    agi = fed_wages + i.bonus + total_investment_income   # BUG-0104: Box 1 includes the bonus
+    # see disp_ordinary/disp_st_gain/disp_lt_gain, above), less the direct HSA deduction.
+    # Equals magi_niit for the modeled inputs (no foreign-income addbacks). AGI can DIFFER
+    # from the canonical Roth MAGI below only when the explorer holds a sale — see that
+    # block's rationale.
+    agi = (fed_wages + i.bonus + total_investment_income   # BUG-0104: Box 1 includes the bonus
+           - direct_hsa_deduction)
 
     # ----- Roth IRA MAGI + phase-out (Single) -----
     # Canonical definition (docs/magi-canonicalization-plan.md §1, 2026-07-26, TODO-244):
     # Box-1-style federal wages + RECURRING investment income — interest, ordinary +
     # qualified dividends (i.ordinary_dividends already totals both — qual_div is a
     # subset per its own definition above), and net short/long-term capital gains from
-    # the RECURRING investment inputs (ltcg, stcg) — EXCLUDING every ESPP/RSU
-    # disposition-explorer component (disp_ordinary, disp_st_gain, disp_lt_gain / disp_nii).
+    # the RECURRING investment inputs (ltcg, stcg), less the direct HSA deduction —
+    # EXCLUDING every ESPP/RSU disposition-explorer component (disp_ordinary,
+    # disp_st_gain, disp_lt_gain / disp_nii).
     #
     # Why the exclusion: the disposition section is a "what-if-I-sell" scratchpad,
     # isolated by design (see :388-392 above — nothing there touches take-home). Folding
@@ -761,7 +797,8 @@ def calculate(i: Inputs) -> dict:
     # used `magi = fed_wages` only (D1 defect, TODO-244) — moved here because the
     # recurring-income terms (interest, ltcg, stcg) aren't computed until above.
     # roth_ira_max is first consumed in the return dict, well below — safe to move.
-    roth_magi = fed_wages + i.bonus + interest + i.ordinary_dividends + ltcg + stcg   # BUG-0104
+    roth_magi = (fed_wages + i.bonus + interest + i.ordinary_dividends + ltcg + stcg   # BUG-0104
+                 - direct_hsa_deduction)
     if roth_magi <= i.roth_ira_phase_in:
         roth_ira_max = i.roth_ira_limit
     elif roth_magi >= i.roth_ira_phase_out:
